@@ -1,0 +1,86 @@
+{
+  "at": "2026-11-22T03:48:29.985344+00:00",
+  "mysql_version": "8.4.13",
+  "alembic_version": "0006_knowledge_base",
+  "embedding_config": {
+    "provider": "offline",
+    "model": "offline-ngram-v1",
+    "dimension": 256,
+    "base_url": null,
+    "api_key": null,
+    "timeout_seconds": 15.0,
+    "max_batch_size": 32,
+    "send_dimensions": false
+  },
+  "corpus_files": 16,
+  "eval_queries": 30,
+  "import_summary": {
+    "documents": 16,
+    "published_documents": 13,
+    "draft_documents": 3,
+    "chunks": 80
+  },
+  "db_version_status_counts": {
+    "published": 13,
+    "draft": 3
+  },
+  "draft_doc_ids": [
+    "inventory-service-legacy-cache-sop",
+    "order-db-legacy-backup-restart-sop",
+    "order-service-legacy-sop-v1"
+  ],
+  "total_chunks": 80,
+  "published_chunks": 67,
+  "api_search_ok_top": "order-service-service-down",
+  "api_search_no_match": "no_match",
+  "api_deprecated_exclusion": {
+    "order-service": {
+      "status": "ok",
+      "hit_docs": [
+        "order-service-service-down",
+        "order-service-high-latency",
+        "order-service-service-down",
+        "order-service-db-dependency-failure",
+        "order-service-high-http-5xx"
+      ]
+    },
+    "order-db": {
+      "status": "ok",
+      "hit_docs": [
+        "order-db-lock-waits-and-slow-queries"
+      ]
+    },
+    "inventory-service": {
+      "status": "ok",
+      "hit_docs": [
+        "inventory-service-backpressure-circuit-breaker"
+      ]
+    }
+  },
+  "tool_search_ok_top": "order-service-service-down@ver-c41dd834112cb9d00dee964f#L33-L37",
+  "tool_search_no_match": "no_data",
+  "tool_deprecated_exclusion": {
+    "order-service": {
+      "status": "ok",
+      "hit_docs": [
+        "order-service-service-down",
+        "order-service-high-latency",
+        "order-service-service-down",
+        "order-service-db-dependency-failure",
+        "order-service-high-http-5xx"
+      ]
+    },
+    "order-db": {
+      "status": "ok",
+      "hit_docs": [
+        "order-db-lock-waits-and-slow-queries"
+      ]
+    },
+    "inventory-service": {
+      "status": "ok",
+      "hit_docs": [
+        "inventory-service-backpressure-circuit-breaker"
+      ]
+    }
+  }
+}

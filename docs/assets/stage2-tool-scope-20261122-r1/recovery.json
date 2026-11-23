@@ -1,0 +1,49 @@
+{
+  "incident_id": "inc-ac1f6ca8",
+  "alert_state": "cleared",
+  "business_recovery": {
+    "schema_version": 1,
+    "cleared_at": "2026-11-23T06:20:52.736738Z",
+    "status": "verified",
+    "policy": {
+      "target_id": "order_read_query",
+      "config_digest": "b1d72d5b82d2df3a68e5ded6b5e13d01607a7a0223a38399888562f25115e01a",
+      "expected_status": 200,
+      "required_checks": [
+        {
+          "kind": "http_status",
+          "field": ""
+        },
+        {
+          "kind": "json_equals",
+          "field": "dependency"
+        },
+        {
+          "kind": "json_equals",
+          "field": "service"
+        },
+        {
+          "kind": "nonempty_object",
+          "field": "order"
+        }
+      ],
+      "successes_required": 1,
+      "max_attempts": 3,
+      "retry_seconds": 30,
+      "evidence_max_age_seconds": 60,
+      "lease_seconds": 14
+    },
+    "attempts": [
+      {
+        "started_at": "2026-11-23T06:20:52.832425Z",
+        "lease_until": "2026-11-23T06:21:06.832425Z",
+        "completed_at": "2026-11-23T06:20:52.946374Z",
+        "outcome": "success",
+        "reason": "conditions_met",
+        "receipt": null
+      }
+    ],
+    "next_retry_at": null,
+    "reason": "conditions_met"
+  }
+}

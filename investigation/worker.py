@@ -24,6 +24,8 @@ from investigation.state import AttemptToolBudgetExhausted, LostClaim, RuntimeEr
 from models.incident import Evidence
 from models.investigation import InvestigationResult, InvestigationStatus
 from services.registry import registry
+from tools.runbooks import MAX_RUNBOOK_LIMIT
+from tools.tool_manager import ToolManager
 from tools.tool_registry import tool_registry
 
 METRIC_ANALYSIS_TOOLS = frozenset({
@@ -87,17 +89,21 @@ RUNBOOK_SEARCH_CONTEXT_FIELDS = (
     "candidate_count",
     "available",
 )
+RUNBOOK_SUMMARY_BYTES = 5000
 
-RUNBOOK_HIT_CITATION_FIELDS = (
+RUNBOOK_HIT_COORDINATE_FIELDS = (
     "document_id",
     "version_id",
     "chunk_id",
-    "service",
-    "title",
-    "heading_path",
     "start_line",
     "end_line",
     "citation",
+)
+
+RUNBOOK_HIT_CITATION_FIELDS = RUNBOOK_HIT_COORDINATE_FIELDS + (
+    "service",
+    "title",
+    "heading_path",
     "score",
 )
 
@@ -705,10 +711,24 @@ class Worker:
                     for field in RUNBOOK_HIT_CITATION_FIELDS
                     if field in hit
                 }
-                for hit in hits[:5]
+                for hit in hits[:MAX_RUNBOOK_LIMIT]
                 if isinstance(hit, dict)
             ]
         compact["summary_truncated"] = True
+        if (
+            "hits" in compact
+            and len(json.dumps(compact, ensure_ascii=False).encode("utf-8"))
+            > RUNBOOK_SUMMARY_BYTES
+        ):
+            # Drop display fields first. Every hit keeps its exact coordinates.
+            compact["hits"] = [
+                {
+                    field: hit[field]
+                    for field in RUNBOOK_HIT_COORDINATE_FIELDS
+                    if field in hit
+                }
+                for hit in compact["hits"]
+            ]
         return compact
 
     @staticmethod
@@ -732,7 +752,7 @@ class Worker:
             if len(raw_hits) > 5:
                 truncated = True
             summarized_hits = []
-            for hit in raw_hits[:5]:
+            for rank, hit in enumerate(raw_hits[:MAX_RUNBOOK_LIMIT]):
                 if not isinstance(hit, dict):
                     continue
                 item = {
@@ -741,7 +761,7 @@ class Worker:
                     if field in hit
                 }
                 snippet = hit.get("snippet")
-                if isinstance(snippet, str):
+                if rank < 5 and isinstance(snippet, str):
                     if len(snippet) > 360:
                         item["snippet"] = snippet[:360] + " [summary truncated]"
                         truncated = True
@@ -753,19 +773,17 @@ class Worker:
         if truncated:
             summary["summary_truncated"] = True
 
-        if len(json.dumps(summary, ensure_ascii=False).encode("utf-8")) > 5000:
-            summary = Worker._runbook_search_compact_summary(summary)
-            while (
-                isinstance(summary.get("hits"), list)
-                and len(summary["hits"]) > 1
-                and len(json.dumps(summary, ensure_ascii=False).encode("utf-8")) > 5000
-            ):
-                summary["hits"].pop()
+        if len(json.dumps(summary, ensure_ascii=False).encode("utf-8")) > RUNBOOK_SUMMARY_BYTES:
+            return Worker._runbook_search_compact_summary(summary)
         return summary
 
     def _validate_tool(self, name, arguments, service):
         entry = tool_registry.get(name)
-        if entry is None:
+        tool_manager = getattr(self.agent, "tool_manager", None)
+        if entry is None or (
+            isinstance(tool_manager, ToolManager)
+            and not tool_manager.is_tool_allowed(name)
+        ):
             raise RuntimeErrorBase("tool_not_allowed")
         schema = entry["schema"]["parameters"]
         if set(arguments) - set(schema["properties"]) or set(schema["required"]) - set(arguments):
@@ -906,7 +924,17 @@ class Worker:
             checkpoint["history"] = []
             self._save(session_id, claim, checkpoint, "unfinished_calls_abandoned_on_recovery")
         profile = registry.get(session.service)
-        if profile and profile.runtime and session.current_attempt_tool_calls < MAX_TOOL_CALLS:
+        tool_manager = getattr(self.agent, "tool_manager", None)
+        runtime_probe_allowed = (
+            not isinstance(tool_manager, ToolManager)
+            or tool_manager.is_tool_allowed("get_running_version")
+        )
+        if (
+            profile
+            and profile.runtime
+            and runtime_probe_allowed
+            and session.current_attempt_tool_calls < MAX_TOOL_CALLS
+        ):
             self._tool(session_id, claim, checkpoint, SimpleNamespace(
                 name="get_running_version",
                 arguments=json.dumps({"service": session.service}),

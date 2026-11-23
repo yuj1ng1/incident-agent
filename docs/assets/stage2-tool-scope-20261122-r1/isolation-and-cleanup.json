@@ -1,0 +1,31 @@
+{
+  "project": "incident-stage2-tool-scope-20261122-r1",
+  "remaining_containers": 0,
+  "remaining_networks": 0,
+  "retained_volumes": [
+    "incident-stage2-tool-scope-20261122-r1_alloy-data",
+    "incident-stage2-tool-scope-20261122-r1_loki-data",
+    "incident-stage2-tool-scope-20261122-r1_mysql-data",
+    "incident-stage2-tool-scope-20261122-r1_order-logs",
+    "incident-stage2-tool-scope-20261122-r1_orders-data",
+    "incident-stage2-tool-scope-20261122-r1_prometheus-data"
+  ],
+  "protected_state_match": {
+    "head": true,
+    "branch": true,
+    "index_patch_sha256": true,
+    "tracked_edits": true,
+    "data_metadata": true,
+    "prior_evidence_metadata": true,
+    "history_reports": true,
+    "host_mysql_3306": true,
+    "env_file_sha256": true,
+    "unrelated_containers": true,
+    "unrelated_networks": true,
+    "unrelated_volumes": true
+  },
+  "host_mysql_3306": [
+    ":::3306 pid=11136"
+  ],
+  "unrelated_container_count": 37
+}

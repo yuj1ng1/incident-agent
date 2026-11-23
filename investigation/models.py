@@ -75,7 +75,7 @@ class RuntimeLimits(Record):
     max_resumes: int = Field(default=8, ge=0, le=30)
     max_duration_seconds: int = Field(default=3600, ge=1)
     lease_seconds: int = Field(default=120, ge=1)
-    model_timeout_seconds: int = Field(default=60, ge=1, le=90)
+    model_timeout_seconds: int = Field(default=60, ge=1, le=120)
     retry_base_seconds: int = Field(default=5, ge=1)
     max_human_requests: int = Field(default=3, ge=0, le=10)
     human_timeout_seconds: int = Field(default=1800, ge=1)

@@ -3,9 +3,11 @@ from contextlib import AbstractContextManager
 import hashlib
 import json
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.dialects.mysql import MEDIUMTEXT
+from sqlalchemy import create_engine, event
+from sqlalchemy.dialects.mysql import MEDIUMBLOB, MEDIUMTEXT
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -23,6 +25,11 @@ from remediation.store import empty_document
 @compiles(MEDIUMTEXT, "sqlite")
 def text_test_double(element, compiler, **kwargs):
     return "TEXT"
+
+
+@compiles(MEDIUMBLOB, "sqlite")
+def blob_test_double(element, compiler, **kwargs):
+    return "BLOB"
 
 
 class ConnectionDouble(AbstractContextManager):
@@ -52,14 +59,29 @@ class ConnectionDouble(AbstractContextManager):
         return getattr(self.native, name)
 
 
+@pytest.fixture(scope="module")
+def target_head():
+    config = Config(str(checking.ROOT / "alembic.ini"))
+    return ScriptDirectory.from_config(config).get_current_head()
+
+
 @pytest.fixture
-def database(monkeypatch):
+def database(monkeypatch, target_head):
     engine = create_engine("sqlite://")
+
+    @event.listens_for(engine, "connect")
+    def register_test_collation(connection, _):
+        # The legacy import tests only need the knowledge tables to exist.
+        connection.create_collation(
+            tables.SEARCH_TEXT_COLLATION,
+            lambda left, right: (left > right) - (left < right),
+        )
+
     tables.metadata.create_all(engine)
     with engine.begin() as connection:
         connection.exec_driver_sql("PRAGMA foreign_keys=ON")
         connection.exec_driver_sql("CREATE TABLE alembic_version (version_num TEXT PRIMARY KEY)")
-        connection.exec_driver_sql("INSERT INTO alembic_version VALUES ('0005_remediation_store')")
+        connection.exec_driver_sql("INSERT INTO alembic_version VALUES (?)", (target_head,))
         connection.execute(tables.runtime_coordination.insert().values(name="worker_claim"))
         from datetime import datetime
         connection.execute(tables.remediation_state.insert().values(
@@ -138,14 +160,16 @@ def test_source_and_target_differences_have_nonzero_result_and_redacted_diagnost
     assert any(problem["code"] == "target_record_missing" for problem in report["problems"])
 
 
-def test_missing_schema_head_and_missing_table_fail_before_writing(database, tmp_path):
+def test_missing_schema_head_and_missing_table_fail_before_writing(
+    database, tmp_path, target_head,
+):
     source = write_json(tmp_path / "incidents.json", incident_document())
     with database.begin() as connection:
         connection.exec_driver_sql("UPDATE alembic_version SET version_num='0004_incident_store'")
     assert not importing.import_legacy("incidents", source, apply=True)["ok"]
     with database.begin() as connection:
         assert not connection.execute(tables.incidents.select()).all()
-        connection.exec_driver_sql("UPDATE alembic_version SET version_num='0005_remediation_store'")
+        connection.exec_driver_sql("UPDATE alembic_version SET version_num=?", (target_head,))
         connection.exec_driver_sql("DROP TABLE remediation_state")
     assert not importing.import_legacy("incidents", source, apply=True)["ok"]
 

@@ -96,6 +96,10 @@ class TokenCountError(ValueError):
     """Raised when tokenizer integrity fails or request shape is unsupported."""
 
 
+class ReasoningConfigError(TokenCountError):
+    """Invalid reasoning controls detected while rendering the request."""
+
+
 @dataclass(frozen=True)
 class TokenizerBundle:
     """Immutable loaded plain tokenizer and verified added vocabulary."""
@@ -201,9 +205,12 @@ def _resolve_thinking(reasoning: Any) -> tuple[bool, int | None]:
     if reasoning is None:
         return True, 75
     if not isinstance(reasoning, dict):
-        raise TokenCountError("unsupported_reasoning_config")
+        raise ReasoningConfigError("unsupported_reasoning_config")
     if set(reasoning) - {"effort", "summary", "generate_summary"}:
-        raise TokenCountError("unsupported_reasoning_config")
+        raise ReasoningConfigError("unsupported_reasoning_config")
+    for field in ("summary", "generate_summary"):
+        if reasoning.get(field) not in (None, "auto", "concise", "detailed"):
+            raise ReasoningConfigError("unsupported_reasoning_config")
     effort = reasoning.get("effort")
     if effort is None:
         return True, 75
@@ -211,7 +218,7 @@ def _resolve_thinking(reasoning: Any) -> tuple[bool, int | None]:
         return False, None
     if isinstance(effort, str) and effort in _EFFORT_BUDGET_MAP:
         return True, _EFFORT_BUDGET_MAP[effort]
-    raise TokenCountError("unsupported_reasoning_effort")
+    raise ReasoningConfigError("unsupported_reasoning_effort")
 
 
 def _validate_text_config(text: Any) -> None:

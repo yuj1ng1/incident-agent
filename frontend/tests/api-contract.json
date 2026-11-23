@@ -3017,7 +3017,7 @@
         },
         "model_timeout_seconds": {
           "default": 60,
-          "maximum": 90.0,
+          "maximum": 120.0,
           "minimum": 1.0,
           "title": "Model Timeout Seconds",
           "type": "integer"

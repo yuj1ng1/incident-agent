@@ -16,6 +16,7 @@ from investigation.models import Checkpoint, RuntimeLimits, SessionStatus
 from investigation.store import RuntimeStore
 from investigation.worker import Worker
 from model_client.model_client import ModelClient, RequestConstraintError
+from model_client.token_counter import build_deepseek_input_token_counter
 from mysql_support import allow_isolated_mysql_sockets
 from runtime_support import call, create_runtime, create_session, response
 from tools.tool_registry import tool_registry
@@ -183,10 +184,19 @@ def test_sdk_http_errors_are_single_attempts(status):
     assert len(sent) == 1
 
 
-def test_multiround_sdk_agent_tools_worker_checkpoint_and_readonly_api(tmp_path, monkeypatch, offline):
+@pytest.mark.parametrize("reasoning", [None, {"effort": "low"}])
+def test_multiround_sdk_agent_tools_worker_checkpoint_and_readonly_api(
+    tmp_path,
+    monkeypatch,
+    offline,
+    reasoning,
+):
+    model_timeout = 60 if reasoning is None else 120
+    lease = 120 if reasoning is None else 180
     limits = RuntimeLimits(
         max_attempts=1, max_model_requests=5, max_tool_executions=9,
         max_resumes=0, max_duration_seconds=321, max_human_requests=0,
+        model_timeout_seconds=model_timeout, lease_seconds=lease,
     )
     manager = create_runtime(tmp_path, limits=limits)
     session = create_session(manager)
@@ -199,10 +209,20 @@ def test_multiround_sdk_agent_tools_worker_checkpoint_and_readonly_api(tmp_path,
         call("get_service_dependencies", {"service": "order-service"}, "offline-deps"),
         call("get_service_capabilities", {"service": "order-service"}, "offline-caps"),
     ]
+    agent_options = {}
+    counter = fixture_bound
+    if reasoning is not None:
+        agent_options = {"reasoning": reasoning, "max_output_tokens": 16384}
+        counter = build_deepseek_input_token_counter()
 
     def receive(request):
         body = json.loads(request.read())
-        assert body["max_output_tokens"] == 8192
+        assert body["max_output_tokens"] == agent_options.get("max_output_tokens", 8192)
+        if reasoning is None:
+            assert "reasoning" not in body
+        else:
+            assert body["reasoning"] == reasoning
+        assert set(request.extensions["timeout"].values()) == {model_timeout}
         assert valid_chain(body["input"])
         requests.append(body)
         if len(requests) > 1:
@@ -214,6 +234,9 @@ def test_multiround_sdk_agent_tools_worker_checkpoint_and_readonly_api(tmp_path,
             for call_id, output in outputs.items():
                 assert json.loads(output["output"]) == records[call_id]["result"]
         data = payload(calls=[calls[len(requests) - 1]], answer="") if len(requests) <= 2 else payload()
+        input_tokens = counter(body)
+        data["usage"]["input_tokens"] = input_tokens
+        data["usage"]["total_tokens"] = input_tokens + data["usage"]["output_tokens"]
         usages.append(data["usage"])
         return httpx2.Response(200, headers={"content-type": "application/json", "content-encoding": "gzip"},
                               stream=httpx2.ByteStream(gzip.compress(json.dumps(data).encode())))
@@ -222,7 +245,12 @@ def test_multiround_sdk_agent_tools_worker_checkpoint_and_readonly_api(tmp_path,
         api_key="OFFLINE_NON_CREDENTIAL", base_url="https://provider.invalid",
         http_client=httpx2.Client(transport=httpx2.MockTransport(receive)),
     ) as sdk:
-        agent = Agent(sdk, "离线协议回归，不判断真实模型能力。", input_token_counter=fixture_bound)
+        agent = Agent(
+            sdk,
+            "离线协议回归，不判断真实模型能力。",
+            input_token_counter=counter,
+            **agent_options,
+        )
         # This opt-in verifies only this synthetic protocol fixture.
         completed = Worker(manager, agent, provider_verified=True).run_once()
     assert completed.status == SessionStatus.COMPLETED
@@ -232,7 +260,8 @@ def test_multiround_sdk_agent_tools_worker_checkpoint_and_readonly_api(tmp_path,
     assert valid_chain(checkpoint["history"])
     assert checkpoint["pending"] == []
     assert len(checkpoint["records"]) == 3
-    assert len(usages) == 3 and all(u["total_tokens"] == 41 for u in usages)
+    assert len(usages) == 3
+    assert [u["total_tokens"] for u in usages] == [counter(b) + 9 for b in requests]
     reopened = RuntimeStore(manager.store.database_url, read_only=True)
     assert reopened.load_checkpoint(reopened.get(session.session_id)) == checkpoint
     # An independent reader retains production defaults, yet must show executor limits.

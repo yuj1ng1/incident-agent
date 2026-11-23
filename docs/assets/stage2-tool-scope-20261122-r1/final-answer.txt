@@ -1,0 +1,56 @@
+【已确认事实】
+
+- 告警 `HighHttp5xxRate` 对 `order-service` 处于 `firing`：`starts_at=2026-11-23T06:18:11.669063Z`，`observed_at=2026-11-23T06:18:32.899891Z`，窗口 `1m`，阈值 `0.2`，`minimum_requests=20`，事件值约 `0.9759`。
+- 告警来源标记为 `origin_status=unconfirmed`；但独立 Prometheus 查询在 `2026-11-23T06:18:57.736Z` 返回 `http_5xx_rate=1.0`，`06:18:41.181Z` 返回 `0.98049`，范围查询 `06:18:30Z` 返回 `0.97642`，直接确认了 5xx 比率极高的观测事实。
+- `http_request_rate` 在 `2026-11-23T06:18:41.521Z` 为 `1.12578 req/s`，约合 67.5 次/分钟，满足告警的 `minimum_requests >= 20` 样本量条件。
+- Loki 日志在 `2026-11-23T06:18:39.265Z`、`06:18:40.016Z`、`06:18:40.767Z`、`06:19:00.823Z`、`06:19:01.575Z`、`06:19:02.326Z` 等时间点记录到：
+  - `path=/order`
+  - `status=500`
+  - `error_type=application_error`
+  - `exception_type=RuntimeError`
+  - `error_message="simulated application code regression"`
+  - `request failed`
+- 日志查询 `truncated=true`、`summary_truncated=true`，未展示的错误不能视为不存在。
+- `get_running_version` 返回：
+  - `process_started_at=2026-11-23T06:17:59.888872Z`
+  - `runtime_flags.simulate_code_regression=true`
+  - `runtime_flags.simulate_slow_request=false`
+  - `commit_sha=0e2f6f3220b9fb9f0baf8730de5ffaaac00d8c38`
+- `get_service_dependencies` 确认：`order-service` 依赖 `order-db`，类型为 `database`。
+- `check_dependency_health(order-db)` 在 `2026-11-23T06:18:46.913Z` 返回：
+  - `status=ok`
+  - `reachable=true`
+  - `dns_resolved=true`
+  - `tcp_reachable=true`
+  - `database_connected=true`
+  - `query_ok=true`
+- `check_service_health(order-service)` 在 `2026-11-23T06:18:41.785Z` 返回 `health=ok`、`http_status=200`。这只证明健康端点当时可访问，不能证明 `/order` 业务请求成功。
+- `http_5xx_rate` 范围查询 `2026-11-23T06:13:00Z` 至 `06:18:30Z` 仅有 1 个样本、缺失 11 个评估点；因此该范围内的完整起始时间和连续趋势未被完整观测。
+
+【最终根因 / 高确定度根因】
+
+高确定度根因位于 `order-service` 应用层的 `/order` 处理路径：日志明确出现 `RuntimeError` 和 `simulated application code regression`，运行版本同时报告 `simulate_code_regression=true`，并在同一时期观测到 `http_5xx_rate` 接近 `1.0`、`/order` 返回 500。该证据支持“应用层模拟代码回归导致业务请求失败”的判断。
+
+同期 `order-db` 依赖探测返回 `reachable=true`、`database_connected=true`、`query_ok=true`，且日志错误类型是 `application_error`，没有数据库连接错误证据；因此当前不支持 `order-db` 不可达或数据库故障作为本次 5xx 的主因。
+
+代码级提交因果尚未确认：`commit_sha=0e2f6f3` 只能作为运行版本参考，`process_started_at` 不是 CI/CD 部署时间，当前会话也没有源码、提交或部署工具可用于核对具体变更。
+
+【仍然存在的不确定事项】
+
+- 具体是哪一个代码提交、哪一次部署或哪一次配置变更引入了该回归，当前无法确认；`simulate_code_regression=true` 与日志只能证明应用回归路径存在。
+- 日志查询被截断，无法确认最早一条 `application_error` 的精确时间，也无法排除同时存在其他未展示错误路径。
+- `http_5xx_rate` 范围查询存在缺失点，无法完整还原故障起始阶段和连续趋势；已有证据只能确认 `06:18:30Z` 至 `06:18:57Z` 附近 5xx 比率极高。
+- `order-db` 只有 `06:18:46Z` 附近的一次直接健康探测，不能证明整个故障窗口内数据库从未发生瞬时抖动；但当前没有数据库故障证据。
+- 恢复尚未验证：没有看到修复后的 `GET /order` 成功响应、连续 1 分钟以上的 `http_5xx_rate` 回落，也没有看到修复后 Loki 中不再新增 `application_error` 的证据。
+
+【建议修复方式】
+
+- 本 Agent 只读，不执行变更。建议由人工审批后评估以下修复路径：
+  - 关闭或禁用 `simulate_code_regression` 运行时开关；这与告警 remediation 声明中的 `disable_demo_regression` 方向一致。
+  - 或回滚/重新部署到已知正常的版本，并核对运行版本与制品。
+- 修复后按手册 `order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L46-L51` 做恢复验证：
+  - `GET /order` 返回 HTTP `200`，且响应包含 `service="order-service"`、`dependency="order-db"` 和非空 `order` 对象。
+  - 连续观察至少 1 分钟，`http_5xx_rate` 降至阈值 `0.2` 以下，通常应接近 `0`，且样本量满足 `>=20`。
+  - Loki 中不再新增 `error_type=application_error` 的 `/order` 错误日志。
+  - 确认 `service_scrape_up=1`，避免只恢复抓取而业务仍异常。
+- 若修复后仍出现数据库连接错误、`order-db` 探测失败或数据库指标异常，再沿 `order-db` 依赖路径进一步调查。

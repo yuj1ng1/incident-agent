@@ -1,0 +1,68 @@
+{
+  "experiment_id": "incident-stage2-tool-scope-20261122-r1",
+  "source_sha": "850740305b6d8529c6b13a600719a572dac6b55e",
+  "model": "deepseek-flash",
+  "base_url": "https://api.deepseek.com",
+  "limits": {
+    "max_attempts": 1,
+    "max_model_requests": 7,
+    "max_tool_executions": 13,
+    "max_resumes": 0,
+    "max_duration_seconds": 600,
+    "lease_seconds": 180,
+    "model_timeout_seconds": 120,
+    "retry_base_seconds": 5,
+    "max_human_requests": 0,
+    "human_timeout_seconds": 1800,
+    "starvation_seconds": 120,
+    "checkpoints_to_keep": 12
+  },
+  "input_token_cap": 65536,
+  "max_output_tokens": 16384,
+  "reasoning": {
+    "effort": "low"
+  },
+  "versions": {
+    "openai": "3.14.0",
+    "httpx2": "2.13.0",
+    "tokenizers": "0.23.3"
+  },
+  "fee_cap_enabled": false,
+  "fee_cap_disabled_authorized": true,
+  "fee_cap_usd": null,
+  "allowed_request_keys": [
+    "model",
+    "instructions",
+    "input",
+    "tools",
+    "max_output_tokens",
+    "reasoning"
+  ],
+  "allowed_tools": [
+    "check_dependency_health",
+    "check_scrape_target",
+    "check_service_health",
+    "get_running_version",
+    "get_service_capabilities",
+    "get_service_dependencies",
+    "query_logs",
+    "query_metric_range",
+    "query_metrics",
+    "query_metrics_aligned",
+    "search_runbooks"
+  ],
+  "sdk_retries": 0,
+  "http_retries": 0,
+  "provider_verified_for_this_worker": true,
+  "encoder": {
+    "encoder_version": "deepseek-v4.1-responses-v1",
+    "upstream_encoding_source": "deepseek-recipe@0.2.0",
+    "upstream_model_revision": "deepseek-ai/DeepSeek-V4.1-Flash-1017@08c8657f02291e11b6f6b63e0e16014f8e748518",
+    "tokenizer_path": "/app/model_client/tokenizers/v41/tokenizer.json",
+    "tokenizer_sha256": "c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b",
+    "model_versions": {
+      "deepseek-flash": "DeepSeek-V4.1-Flash-1017"
+    }
+  },
+  "source_snapshot_sha256": "e3130529871e8d71de32afdbf7ad7a563d373b1027616459f78be58ff691b778"
+}

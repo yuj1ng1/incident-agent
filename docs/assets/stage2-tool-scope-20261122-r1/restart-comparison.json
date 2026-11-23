@@ -1,0 +1,59 @@
+{
+  "at": "2026-11-23T06:22:09.937144+00:00",
+  "container_id": "49befe046dff4c4c89631867bcec2522dd9b7afa5c84fe24f0b4449961709fac",
+  "previous_started_at": "2026-11-23T06:15:41.219617095Z",
+  "new_started_at": "2026-11-23T06:21:54.560405517Z",
+  "before": {
+    "overall_sha256": "0744263e1d0bc16723b4b43ed25a23feb833dfb43cf516ce20e281c65d195055",
+    "section_hashes": {
+      "incidents": "ecea380cc7a2fcc5097d7f0d3254193240b221a91a146275727e9bf236352462",
+      "sessions": "beb2e625196c1c57e85f83394eee5770b475396a8ee697ce1f6c130458998c2e",
+      "checkpoints": "5d810f7d23a0fd944a23b65de70a0cc4a3a2531e6d0eb978d3fa8c51a38c81d9",
+      "events": "a2f22d6a67d9e731bf562debc662109f0f8e2a9867cc8bd87036f1e31aafb9c0",
+      "knowledge_documents": "13f2e67beaf673a490f710a6b1fcdd2b98d916a010704a9f433006406678276c",
+      "knowledge_versions": "32c403e4c5bcfdd745575391c47344d89e63a567692d4691138d3ca15bb91c1f",
+      "knowledge_chunks": "ca5bd81f002b4da3065f6616488a2209963b90e09dec16ccd9b0b305a939f6ce",
+      "api_readyz": "c326a394a302ced67e8f36b85bebfa744410f88bd31eaf080e4877d6b610848b",
+      "api_incidents": "15c3310753b52415cf7fec682851bfbc3a1f004e644f96a21c7277431b65a27e",
+      "api_sessions": "b5419a70277e21a6dd8b36bb5ece0f3c115bae5156d3fcf12d6b28930215124e",
+      "api_session_details": "d1970f8861c7934c648d4dd176f97adc78932f80a60ec38fe22a7dcb4a915623",
+      "api_knowledge_documents": "df81d3c108c2ee6c77cfb59b492b8f3eb9d1ba6811a817628d00913a41382e54"
+    },
+    "counts": {
+      "incidents": 1,
+      "sessions": 1,
+      "checkpoints": 12,
+      "events": 103,
+      "knowledge_documents": 16,
+      "knowledge_versions": 16,
+      "knowledge_chunks": 80
+    }
+  },
+  "after": {
+    "overall_sha256": "0744263e1d0bc16723b4b43ed25a23feb833dfb43cf516ce20e281c65d195055",
+    "section_hashes": {
+      "incidents": "ecea380cc7a2fcc5097d7f0d3254193240b221a91a146275727e9bf236352462",
+      "sessions": "beb2e625196c1c57e85f83394eee5770b475396a8ee697ce1f6c130458998c2e",
+      "checkpoints": "5d810f7d23a0fd944a23b65de70a0cc4a3a2531e6d0eb978d3fa8c51a38c81d9",
+      "events": "a2f22d6a67d9e731bf562debc662109f0f8e2a9867cc8bd87036f1e31aafb9c0",
+      "knowledge_documents": "13f2e67beaf673a490f710a6b1fcdd2b98d916a010704a9f433006406678276c",
+      "knowledge_versions": "32c403e4c5bcfdd745575391c47344d89e63a567692d4691138d3ca15bb91c1f",
+      "knowledge_chunks": "ca5bd81f002b4da3065f6616488a2209963b90e09dec16ccd9b0b305a939f6ce",
+      "api_readyz": "c326a394a302ced67e8f36b85bebfa744410f88bd31eaf080e4877d6b610848b",
+      "api_incidents": "15c3310753b52415cf7fec682851bfbc3a1f004e644f96a21c7277431b65a27e",
+      "api_sessions": "b5419a70277e21a6dd8b36bb5ece0f3c115bae5156d3fcf12d6b28930215124e",
+      "api_session_details": "d1970f8861c7934c648d4dd176f97adc78932f80a60ec38fe22a7dcb4a915623",
+      "api_knowledge_documents": "df81d3c108c2ee6c77cfb59b492b8f3eb9d1ba6811a817628d00913a41382e54"
+    },
+    "counts": {
+      "incidents": 1,
+      "sessions": 1,
+      "checkpoints": 12,
+      "events": 103,
+      "knowledge_documents": 16,
+      "knowledge_versions": 16,
+      "knowledge_chunks": 80
+    }
+  },
+  "match": true
+}

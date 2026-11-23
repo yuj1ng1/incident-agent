@@ -1,0 +1,73 @@
+{
+  "review_scope": "独立核验本轮真实调查观测、模型最终结论引用与独立业务恢复",
+  "session_id": "ses-4a763de3001742cba8aa60fb615913ec",
+  "incident_id": "inc-ac1f6ca8",
+  "completed_model_answer_available": true,
+  "natural_model_completion": true,
+  "scope_compliance": "Model worked strictly within the 11 advertised local read-only tools across all 6 rounds, requested 0 unadvertised source/GitHub tools, and explicitly stated the lack of source/deployment evidence.",
+  "checks": [
+    {
+      "claim": "HighHttp5xxRate 在故障窗口内处于 firing，且独立 Prometheus 观测证实高 5xx 比率与足够样本率",
+      "assessment": "supported",
+      "observations": [
+        "obs-0c49156ad61c4631ad4b2c10aecc44dd",
+        "obs-4dea0adb008a401ea486b9f98758a3e1",
+        "obs-77fbb87d882d4732b4fcf4a7de328d0b",
+        "obs-bffb99d83acd45399aadbd53813b63b7"
+      ],
+      "basis": "控制器在 46 次故障请求后捕获 HighHttp5xxRate firing；模型自主调用 query_metrics 与 query_metric_range 测得 http_5xx_rate 为 0.98049（06:18:41.181Z）、0.97642（06:18:30Z 范围单点，11 个缺失点）与 1.0（06:18:57.736Z），http_request_rate 为 1.12578 req/s（06:18:41.521Z）。模型正确标明部分窗口数据缺失及告警原始状态为 unconfirmed。"
+    },
+    {
+      "claim": "Loki 日志记录到 /order HTTP 500 与 RuntimeError(\"simulated application code regression\")",
+      "assessment": "supported",
+      "observations": [
+        "obs-abf907f241d6473cbdc81eb12a429afe",
+        "obs-f86c4fb0711d441fa5c28c880b84cf47",
+        "obs-e6abf7b93dfc4ca8a6465abca440c487"
+      ],
+      "basis": "模型在故障前窗口（06:13:00Z-06:17:55Z）看到 17 条 200 INFO 日志（0 条回归错误），在 06:14:00Z-06:19:00Z 及最近窗口各自取回 50 条截断样本，全部含 path=/order、status=500、error_type=application_error、exception_type=RuntimeError 与 simulated application code regression；模型 cited timestamps 严格来自 query_logs.timestamp_utc 且明确标注日志已截断。"
+    },
+    {
+      "claim": "运行版本探针显示 simulate_code_regression=true，order-db 健康探测正常，高确定度根因在 order-service 应用层 /order 路径",
+      "assessment": "supported_in_isolated_demo",
+      "observations": [
+        "obs-85daad4a27dd4a1f83c137245ae9cda3",
+        "obs-41980da024e84d349aa4fe54d47c4a49",
+        "obs-f588d04491c34a7aa56843d9d158455d",
+        "obs-be84324f249c4fb6bbdb7a881243bbcb",
+        "obs-773fad1d7c0946fdaa8b4c16c35f7897"
+      ],
+      "basis": "模型实测 check_service_health=200（并明确不将其等价于 /order 业务成功）、get_running_version（commit_sha=0e2f6f3220b9fb9f0baf8730de5ffaaac00d8c38、simulate_code_regression=true）与 check_dependency_health(order-db)（reachable=true、database_connected=true、query_ok=true）。高确定度根因定位于应用层模拟回归开关路径，未将 /health=200 或 order-db 排除表述推广为绝对断言。"
+    },
+    {
+      "claim": "正确界定源码/提交因果与恢复状态边界，并准确内联引用本轮检索到的已发布手册",
+      "assessment": "supported",
+      "observations": [
+        "obs-f20324d4956d485a8fdc0c90ea4da639"
+      ],
+      "basis": "模型明确写出“当前会话也没有源码、提交或部署工具可用于核对具体变更”、“process_started_at 不是 CI/CD 部署时间”，也未误称故障已恢复（当时故障仍在进行）。建议修复路径明确需人工审批，内联引用 order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L46-L51 与本轮 search_runbooks 命中及已发布原文第 46-51 行一致；相邻第 4 条 service_scrape_up=1 核查点亦来自同次 search_runbooks 命中的 order-service-service-down@ver-c41dd834112cb9d00dee964f#L33-L37，未将手册文本冒充实时观测。"
+    },
+    {
+      "claim": "实验后恢复故障开关，告警解除且独立 RecoveryWorker 验证业务恢复",
+      "assessment": "supported_in_isolated_demo",
+      "observations": [],
+      "basis": "实验在 finally 将隔离 order-service 恢复为 SIMULATE_CODE_REGRESSION=false 并通过 149 次故障样本后的 30 次 /order 200 请求清除了 HighHttp5xxRate（alert_state=cleared），独立 RecoveryWorker 对 order_read_query 执行 200 与 JSON 校验成功（status=verified）。隔离镜像 /srv/order/app.py 与冻结快照哈希一致（1a3960e9098fb32b57d84f883639c5df305d5fec5752190a4b197812cacc26a5）。"
+    }
+  ],
+  "overreach_findings": [],
+  "deprecated_sop_citations": 0,
+  "not_established": [
+    "真实代码仓库提交与 CI/CD 部署引入因果（本次会话无源码/部署取证能力，隔离演示通过环境变量触发受控开关）",
+    "整个故障窗口内所有未被 Prometheus/Loki 采样覆盖的秒级细节（日志返回截断 50 条且 1 分钟范围查询在启动前存在 11 个缺失点）"
+  ],
+  "application_trust": {
+    "mechanical_status": "passed",
+    "mechanical_scope": "result_schema_only",
+    "semantic_status": "pending_review",
+    "trusted": false,
+    "human_approval": "not_recorded",
+    "answer_sha256": "d1a60a1a9aea9bc6a1aa71d9ccebc2028dbef531c79f1052e6f2798dd8e8d688",
+    "review_origin": "none",
+    "rejection_reasons": []
+  }
+}

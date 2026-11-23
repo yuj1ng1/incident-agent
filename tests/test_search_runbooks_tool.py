@@ -35,6 +35,7 @@ from mysql_support import empty_database_url
 from runtime_support import SHA, call, create_runtime, create_session, response
 import tools  # noqa: F401 - ensure all tools are registered
 from tools.runbooks import (
+    MAX_RUNBOOK_LIMIT,
     MAX_RUNBOOK_PAYLOAD_BYTES,
     MAX_SNIPPET_CHARS,
     build_alert_runbook_query,
@@ -374,10 +375,10 @@ def test_worker_runbook_summary_and_evidence_policy():
             "start_line": idx * 10 + 1,
             "end_line": idx * 10 + 8,
             "snippet": f"步骤 {idx} " + ("内容" * 220),
-            "score": round(0.9 - idx * 0.1, 3),
+            "score": round(1 - idx * 0.05, 3),
             "citation": f"doc-{idx}@ver-{idx}#L{idx * 10 + 1}-L{idx * 10 + 8}",
         }
-        for idx in range(7)
+        for idx in range(MAX_RUNBOOK_LIMIT)
     ]
     raw_result = {
         "status": "ok",
@@ -412,6 +413,24 @@ def test_worker_runbook_summary_and_evidence_policy():
         ):
             assert key in hit
     assert len(json.dumps(summary, ensure_ascii=False).encode("utf-8")) <= 5000
+    compact = Worker._runbook_search_compact_summary(summary)
+    coordinates = (
+        "document_id", "version_id", "chunk_id", "start_line", "end_line", "citation",
+    )
+    assert len(summary["hits"]) == len(compact["hits"]) == len(hits)
+    for output in (summary, compact):
+        assert [
+            tuple(hit[key] for key in coordinates) for hit in output["hits"]
+        ] == [
+            tuple(hit[key] for key in coordinates) for hit in hits
+        ]
+    large = deepcopy(raw_result)
+    for hit in large["hits"]:
+        hit["heading_path"] = "长" * 500
+    bounded = Worker._observation_summary(large, tool_name="search_runbooks")
+    assert len(json.dumps(bounded, ensure_ascii=False).encode("utf-8")) <= 5000
+    assert bounded["summary_truncated"] is True
+    assert bounded["hits"] == [{key: hit[key] for key in coordinates} for hit in hits]
 
     # Cache TTL allows reuse within 300s, never live-health claims via effective_records.
     identity = {"commit_sha": SHA}
@@ -622,6 +641,8 @@ def test_end_to_end_investigation_with_real_mysql_corpus_and_cache(tmp_path, mon
     assert rb_result["evidence_type"] == "reference_runbook"
     assert rb_result["authoritative_for_current_state"] is False
     top = rb_result["hits"][0]
+    for key in ("document_id", "version_id", "chunk_id", "start_line", "end_line", "citation"):
+        assert observed_citation[key] == top[key]
     assert top["document_id"] == "order-service-high-http-5xx"
     assert top["version_id"]
     assert top["chunk_id"]

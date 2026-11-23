@@ -314,6 +314,7 @@ def test_within_limit_passes_sdk_and_over_limit_blocks_with_zero_http_calls():
         sent = seen_bodies[0]
         assert sent["model"] == "deepseek-flash"
         assert sent["max_output_tokens"] == 8192
+        assert "reasoning" not in sent
         assert counter(sent) == result.usage.input_tokens
 
         # Construct real over-limit input (> 65,536 V4.1 tokens) without mocking counter.
@@ -323,6 +324,77 @@ def test_within_limit_passes_sdk_and_over_limit_blocks_with_zero_http_calls():
         with pytest.raises(RequestConstraintError, match="input_token_limit_exceeded"):
             client.call_once([{"role": "user", "content": oversize_text}], "sys", [])
     assert len(seen_bodies) == 1
+
+
+def test_explicit_reasoning_is_counted_before_the_matching_sdk_request():
+    counter = build_deepseek_input_token_counter()
+    counted = []
+    received = []
+
+    def count(body):
+        counted.append(body)
+        return counter(body)
+
+    def receive(request):
+        body = json.loads(request.read())
+        received.append(body)
+        assert counted[-1] == body
+        return httpx2.Response(
+            200,
+            json=_model_payload(answer="ok", input_tokens=counter(body)),
+        )
+
+    with OpenAI(
+        api_key="OFFLINE_PLACEHOLDER",
+        base_url="https://provider.invalid",
+        http_client=httpx2.Client(transport=httpx2.MockTransport(receive)),
+    ) as sdk:
+        configured = {"effort": "low"}
+        client = ModelClient(
+            sdk,
+            "deepseek-flash",
+            max_output_tokens=16384,
+            input_token_counter=count,
+            reasoning=configured,
+        )
+        configured["effort"] = "high"
+        for override, expected in (
+            (None, {"effort": "low"}),
+            ({"effort": "high"}, {"effort": "high"}),
+            ({}, {}),
+            (None, {"effort": "low"}),
+        ):
+            result = client.call_once("Check errors", "System", [], reasoning=override)
+            sent = received[-1]
+            assert sent["max_output_tokens"] == 16384
+            assert sent["reasoning"] == expected
+            assert result.usage.input_tokens == counter(sent)
+
+    assert counted == received
+    assert len(received) == 4
+
+
+@pytest.mark.parametrize(
+    ("reasoning", "error"),
+    [
+        ({"effort": "unknown"}, "unsupported_reasoning_effort"),
+        ({"effort": ["low"]}, "unsupported_reasoning_effort"),
+        ({"unknown": "low"}, "unsupported_reasoning_config"),
+        ({"summary": True}, "unsupported_reasoning_config"),
+        ("low", "unsupported_reasoning_config"),
+    ],
+)
+def test_invalid_reasoning_blocks_before_sdk(reasoning, error):
+    sdk = Mock()
+    client = ModelClient(
+        sdk,
+        "deepseek-flash",
+        input_token_counter=build_deepseek_input_token_counter(),
+    )
+    with pytest.raises(TokenCountError, match=error):
+        client.call_once("Check errors", "System", [], reasoning=reasoning)
+    sdk.with_options.assert_not_called()
+    sdk.responses.create.assert_not_called()
 
 
 def test_main_wires_real_token_counter_in_deepseek_mode_and_keeps_replay_isolated(tmp_path):

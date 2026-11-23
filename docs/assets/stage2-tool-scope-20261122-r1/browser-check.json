@@ -1,0 +1,54 @@
+{
+  "browser": "157.0.8103.79",
+  "desktop_viewport": "1440x900",
+  "only_allowed_origin": "http://127.0.0.1:18097",
+  "blocked_other_origins": [],
+  "pages": {
+    "knowledge": {
+      "path": "/knowledge",
+      "published": 13,
+      "draft": 3,
+      "no_match": true,
+      "ok_hits": 5,
+      "console_errors": 0,
+      "page_errors": 0,
+      "http_errors": 0,
+      "error_details": []
+    },
+    "session": {
+      "path": "/sessions/ses-4a763de3001742cba8aa60fb615913ec",
+      "citations": 5,
+      "inline_text_visible": 1,
+      "clickable_links_in_answer": 0,
+      "console_errors": 0,
+      "page_errors": 0,
+      "http_errors": 0,
+      "error_details": []
+    },
+    "version": {
+      "path": "/knowledge/documents/order-service-high-http-5xx/versions/ver-49ac7a996550d3f421e8bfc1",
+      "citation": "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L46-L51",
+      "highlighted_lines": [
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "navigation_origin": "session_card",
+      "console_errors": 0,
+      "page_errors": 0,
+      "http_errors": 0,
+      "error_details": []
+    },
+    "session_1024x768": {
+      "path": "/sessions/ses-4a763de3001742cba8aa60fb615913ec",
+      "main_visible": true,
+      "console_errors": 0,
+      "page_errors": 0,
+      "http_errors": 0,
+      "error_details": []
+    }
+  }
+}

@@ -1,0 +1,234 @@
+{
+  "project": "incident-stage2-tool-scope-20261122-r1",
+  "network": "incident-stage2-tool-scope-20261122-r1_default",
+  "subnet": "172.30.171.0/24",
+  "baseline_sha": "850740305b6d8529c6b13a600719a572dac6b55e",
+  "source_snapshot_sha256": "e3130529871e8d71de32afdbf7ad7a563d373b1027616459f78be58ff691b778",
+  "order_port": 18096,
+  "web_port": 18097,
+  "monitor_stopped": true,
+  "containers": {
+    "mysql": {
+      "id": "7a6b697122aaa80438dc79914bfa714ec0e15d701f42b340cae2d65068e1dacd",
+      "image_ref": "mysql:8.4.13",
+      "image_id": "sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902",
+      "status": "running",
+      "exit_code": 0,
+      "ip": "172.30.171.5"
+    },
+    "migrate": {
+      "id": "4acfc6b669017e73643c8430a4dcf2c0245564c697b908616666fa585ad399ab",
+      "image_ref": "incident-stage2-tool-scope-20261122-r1-runtime:local",
+      "image_id": "sha256:e5f3f0aec2772cd63afb2a8b8ada20d30849618d4620f165d1db610d85ddc93c",
+      "status": "exited",
+      "exit_code": 0,
+      "ip": ""
+    },
+    "order-db": {
+      "id": "6e4b62906b584969fd04e690ba918fc859add320b1138fc0ccde78c580f7110c",
+      "image_ref": "incident-stage2-tool-scope-20261122-r1-order-db",
+      "image_id": "sha256:fefd996feb1781e0f8473711445cf9f4ddefe65c43d4c6824036ae1700c0446a",
+      "status": "running",
+      "exit_code": 0,
+      "ip": "172.30.171.3"
+    },
+    "postgres-exporter": {
+      "id": "22b205fb515f8791352060ef4d89bbe2c94a88e8d9efadcdc35fcc49f87c3c58",
+      "image_ref": "quay.io/prometheuscommunity/postgres-exporter:v0.20.1",
+      "image_id": "sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e",
+      "status": "running",
+      "exit_code": 0,
+      "ip": "172.30.171.6"
+    },
+    "order-service": {
+      "id": "e554d6572d0163b188037159ec7e12101bd08c3b83a4b84ba6c4e88af37ddeec",
+      "image_ref": "incident-stage2-tool-scope-20261122-r1-order-service",
+      "image_id": "sha256:dc018bc0258e028a8ddcb49da68b49c81b9e37891c7c1da6dc3de779efff3e3c",
+      "status": "running",
+      "exit_code": 0,
+      "ip": "172.30.171.10"
+    },
+    "prometheus": {
+      "id": "52fae75fe7b5fee5cee2b3fc094b91c0fd4fd929e200dfa809d4c08bfbbbd708",
+      "image_ref": "incident-stage2-tool-scope-20261122-r1-prometheus",
+      "image_id": "sha256:8bec27856df37304a4eb962bd986832505da149e0c71e265f3049b0b5daaf1b8",
+      "status": "running",
+      "exit_code": 0,
+      "ip": "172.30.171.2"
+    },
+    "loki": {
+      "id": "c65ed1740d807b479674471758212903bda5a934dfeb2540344d8e8def46b046",
+      "image_ref": "incident-stage2-tool-scope-20261122-r1-loki",
+      "image_id": "sha256:43f84a48b43081c4139ba8966c017893355f0f712e9120678d2c854165e0eea2",
+      "status": "running",
+      "exit_code": 0,
+      "ip": "172.30.171.4"
+    },
+    "alloy": {
+      "id": "334f14cfa2abe9ee57011c0a9ee5dd82a2ac48485d602b4e7a0601d48de35b49",
+      "image_ref": "incident-stage2-tool-scope-20261122-r1-alloy",
+      "image_id": "sha256:eada9aa9c259ae22b7c1608e454634a0390c688e4ba3ad5e561596cc1d7eb55c",
+      "status": "running",
+      "exit_code": 0,
+      "ip": "172.30.171.8"
+    },
+    "api": {
+      "id": "76731b27b874962e768df14a9ef7a0d726832d76fb6093fb9bb8d92192f665a0",
+      "image_ref": "incident-stage2-tool-scope-20261122-r1-runtime:local",
+      "image_id": "sha256:e5f3f0aec2772cd63afb2a8b8ada20d30849618d4620f165d1db610d85ddc93c",
+      "status": "running",
+      "exit_code": 0,
+      "ip": "172.30.171.7"
+    },
+    "frontend": {
+      "id": "6210300512c628cb0192b094e68ad80284c66a2ba777969966b679a4f6b8a960",
+      "image_ref": "incident-stage2-tool-scope-20261122-r1-frontend",
+      "image_id": "sha256:bbba1fe81e1882236444644924564d1b6704c26bb3cdf9805f3edb2efabad30e",
+      "status": "running",
+      "exit_code": 0,
+      "ip": "172.30.171.9"
+    }
+  },
+  "images": {
+    "mysql:8.4.13": {
+      "id": "sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902",
+      "repo_tags": [
+        "mysql:8.4.13",
+        "m.daocloud.io/docker.io/library/mysql:8.4"
+      ]
+    },
+    "incident-stage2-tool-scope-20261122-r1-runtime:local": {
+      "id": "sha256:e5f3f0aec2772cd63afb2a8b8ada20d30849618d4620f165d1db610d85ddc93c",
+      "repo_tags": [
+        "incident-stage2-tool-scope-20261122-r1-runtime:local"
+      ]
+    },
+    "incident-stage2-tool-scope-20261122-r1-order-db": {
+      "id": "sha256:fefd996feb1781e0f8473711445cf9f4ddefe65c43d4c6824036ae1700c0446a",
+      "repo_tags": [
+        "incident-stage2-tool-scope-20261122-r1-order-db:latest"
+      ]
+    },
+    "quay.io/prometheuscommunity/postgres-exporter:v0.20.1": {
+      "id": "sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e",
+      "repo_tags": [
+        "quay.io/prometheuscommunity/postgres-exporter:v0.20.1"
+      ]
+    },
+    "incident-stage2-tool-scope-20261122-r1-order-service": {
+      "id": "sha256:dc018bc0258e028a8ddcb49da68b49c81b9e37891c7c1da6dc3de779efff3e3c",
+      "repo_tags": [
+        "incident-stage2-tool-scope-20261122-r1-order-service:latest"
+      ]
+    },
+    "incident-stage2-tool-scope-20261122-r1-prometheus": {
+      "id": "sha256:8bec27856df37304a4eb962bd986832505da149e0c71e265f3049b0b5daaf1b8",
+      "repo_tags": [
+        "incident-stage2-tool-scope-20261122-r1-prometheus:latest"
+      ]
+    },
+    "incident-stage2-tool-scope-20261122-r1-loki": {
+      "id": "sha256:43f84a48b43081c4139ba8966c017893355f0f712e9120678d2c854165e0eea2",
+      "repo_tags": [
+        "incident-stage2-tool-scope-20261122-r1-loki:latest"
+      ]
+    },
+    "incident-stage2-tool-scope-20261122-r1-alloy": {
+      "id": "sha256:eada9aa9c259ae22b7c1608e454634a0390c688e4ba3ad5e561596cc1d7eb55c",
+      "repo_tags": [
+        "incident-stage2-tool-scope-20261122-r1-alloy:latest"
+      ]
+    },
+    "incident-stage2-tool-scope-20261122-r1-frontend": {
+      "id": "sha256:bbba1fe81e1882236444644924564d1b6704c26bb3cdf9805f3edb2efabad30e",
+      "repo_tags": [
+        "incident-stage2-tool-scope-20261122-r1-frontend:latest"
+      ]
+    }
+  },
+  "baseline_order_version": {
+    "commit_sha": "0e2f6f3220b9fb9f0baf8730de5ffaaac00d8c38",
+    "process_started_at": "2026-11-22T03:47:38.648189Z",
+    "runtime_flags": {
+      "simulate_code_regression": false,
+      "simulate_slow_request": false
+    },
+    "service": "order-service",
+    "short_sha": "0e2f6f3"
+  },
+  "baseline_order_sample": {
+    "dependency": "order-db",
+    "order": {
+      "id": 1,
+      "item": "demo-order",
+      "quantity": 1
+    },
+    "service": "order-service"
+  },
+  "baseline_prom_up": {
+    "status": "success",
+    "data": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "__name__": "up",
+            "instance": "order-service:8001",
+            "job": "demo-python",
+            "service": "order-service"
+          },
+          "value": [
+            1795319303.399,
+            "1"
+          ]
+        },
+        {
+          "metric": {
+            "__name__": "up",
+            "exporter": "postgres-exporter",
+            "instance": "postgres-exporter:9187",
+            "job": "postgres",
+            "service": "order-db"
+          },
+          "value": [
+            1795319303.399,
+            "1"
+          ]
+        },
+        {
+          "metric": {
+            "__name__": "up",
+            "instance": "localhost:9090",
+            "job": "prometheus"
+          },
+          "value": [
+            1795319303.399,
+            "1"
+          ]
+        }
+      ]
+    }
+  },
+  "baseline_pg_up": {
+    "status": "success",
+    "data": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "__name__": "pg_up",
+            "exporter": "postgres-exporter",
+            "instance": "postgres-exporter:9187",
+            "job": "postgres",
+            "service": "order-db"
+          },
+          "value": [
+            1795319303.722,
+            "1"
+          ]
+        }
+      ]
+    }
+  },
+  "loki_ready": "ready"
+}

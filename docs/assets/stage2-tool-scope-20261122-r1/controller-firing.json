@@ -1,0 +1,32 @@
+{
+  "fault_started_at": "2026-11-23T06:18:01.425864+00:00",
+  "firing_captured_at": "2026-11-23T06:18:26.779123+00:00",
+  "fault_order_samples": 46,
+  "prometheus_alerts": {
+    "status": "success",
+    "data": {
+      "alerts": [
+        {
+          "labels": {
+            "alertname": "HighHttp5xxRate",
+            "metric": "http_5xx_rate",
+            "service": "order-service",
+            "severity": "critical",
+            "signal_type": "numeric"
+          },
+          "annotations": {
+            "direction": "higher_is_worse",
+            "minimum_requests": "20",
+            "summary": "order-service HTTP 5xx ratio exceeds threshold",
+            "threshold": "0.2",
+            "unit": "ratio",
+            "window": "1m"
+          },
+          "state": "firing",
+          "activeAt": "2026-11-23T06:18:11.669063896Z",
+          "value": "9.707394266745756e-01"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "project": "incident-stage2-tool-scope-20261122-r1",
+  "sdk": "3.14.0",
+  "httpx2": "2.13.0",
+  "tokenizers": "0.23.3",
+  "worker_full_rag": {
+    "session_id": "ses-32dcdd2e564e48e1a045a31ffae5c1f4",
+    "status": "COMPLETED",
+    "rounds": 3,
+    "tools": 8,
+    "round_token_diffs": [
+      0,
+      0,
+      0
+    ],
+    "pre_send_input_tokens": [
+      8655,
+      15322,
+      13343
+    ],
+    "gzip_stream_close_counts": [
+      1,
+      1,
+      1
+    ],
+    "context_modes": [
+      "evidence_rebuild",
+      "evidence_rebuild",
+      "evidence_rebuild"
+    ],
+    "top_citation": "order-service-service-down@ver-c41dd834112cb9d00dee964f#L33-L37",
+    "api_citations_count": 5
+  },
+  "worker_no_tool_final": {
+    "session_id": "ses-5d231f3e42c744c79f420206435f5711",
+    "status": "COMPLETED",
+    "rounds": 2,
+    "round_token_diffs": [
+      0,
+      0
+    ],
+    "pre_send_input_tokens": [
+      8655,
+      10277
+    ],
+    "gzip_stream_close_counts": [
+      1,
+      1
+    ],
+    "top_citation": "order-service-service-down@ver-c41dd834112cb9d00dee964f#L33-L37"
+  },
+  "native_pairing": {
+    "rounds": 2,
+    "round_token_diffs": [
+      0,
+      0
+    ],
+    "gzip_stream_close_counts": [
+      1,
+      1
+    ],
+    "native_call_output_pairs": {
+      "call-search_runbooks": "c2d46577e91aafde710191e0db0f6a54f71122e9e88f50cc2f35d5b03dff1816",
+      "call-query_metrics": "ead4cd83702358f1a45cce27c57ad51712dc4f94f443e31edcb69df4ac972c72"
+    },
+    "stop_gate_blocked_third_request": true
+  },
+  "unreleased_source_repro": {
+    "session_id": "ses-cbcfd43a9e66465db962792b306966de",
+    "status": "EXHAUSTED",
+    "inner_requests": 1,
+    "ledger_state": "CLOSED",
+    "ledger_reason": "tool_call_protocol_invalid",
+    "executed_records": [
+      "get_running_version"
+    ],
+    "source_tool_executions": 0
+  },
+  "fault_checks": {
+    "http_500": {
+      "inner_requests": 1,
+      "closed": true,
+      "incomplete_response_delivered": null,
+      "blocked_next_send": true,
+      "category": "model_http_500",
+      "input_token_diff": null
+    },
+    "token_diff_plus_one": {
+      "inner_requests": 1,
+      "closed": true,
+      "incomplete_response_delivered": null,
+      "blocked_next_send": true,
+      "category": "input_token_count_mismatch:1",
+      "input_token_diff": 1
+    },
+    "incomplete": {
+      "inner_requests": 1,
+      "closed": true,
+      "incomplete_response_delivered": false,
+      "blocked_next_send": true,
+      "category": "model_response_incomplete_or_invalid",
+      "input_token_diff": 0
+    },
+    "duplicate_call_id": {
+      "inner_requests": 1,
+      "closed": true,
+      "incomplete_response_delivered": null,
+      "blocked_next_send": true,
+      "category": "tool_call_protocol_invalid",
+      "input_token_diff": 0
+    }
+  },
+  "real_model_requests": 0,
+  "mock_key_scan": {
+    "files": 40,
+    "hits": 0
+  }
+}

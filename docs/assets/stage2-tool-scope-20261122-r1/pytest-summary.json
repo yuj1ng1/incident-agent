@@ -1,0 +1,66 @@
+{
+  "source_snapshot_sha256": "e3130529871e8d71de32afdbf7ad7a563d373b1027616459f78be58ff691b778",
+  "scope": "tool scope consistency, token accounting, delivery/finalization, knowledge/RAG, registry/runtime, preflight & P6.5 compatibility",
+  "tests": 760,
+  "passed": 759,
+  "errors": 0,
+  "failures": 0,
+  "skipped": 1,
+  "groups": {
+    "A_scope_counter_prompt": {
+      "tests": 29,
+      "passed": 29,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "skip_details": [],
+      "fail_details": [],
+      "exit": 0
+    },
+    "B_delivery_finalization_contract": {
+      "tests": 62,
+      "passed": 62,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "skip_details": [],
+      "fail_details": [],
+      "exit": 0
+    },
+    "C_knowledge_runbooks": {
+      "tests": 28,
+      "passed": 28,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "skip_details": [],
+      "fail_details": [],
+      "exit": 0
+    },
+    "D_registry_runtime_incident": {
+      "tests": 348,
+      "passed": 347,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 1,
+      "skip_details": [
+        {
+          "test": "tests.test_multi_signal.PolicyAndEventTests::test_external_rules_contract_when_explicitly_configured",
+          "message": "Set ALERT_RULES_PATH for optional cross-repository validation"
+        }
+      ],
+      "fail_details": [],
+      "exit": 0
+    },
+    "E_preflight_analysis": {
+      "tests": 293,
+      "passed": 293,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "skip_details": [],
+      "fail_details": [],
+      "exit": 0
+    }
+  }
+}
