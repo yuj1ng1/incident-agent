@@ -576,3 +576,40 @@ class KnowledgeSearchRequest(PublicModel):
     query: str = Field(min_length=1, max_length=2000)
     limit: int = Field(default=5, ge=1, le=20)
     method: KnowledgeSearchMethod = "hybrid_rrf"
+
+
+class ToolResultSummaryView(PublicModel):
+    observation_id: str = Field(min_length=1, max_length=120)
+    tool_name: str = Field(min_length=1, max_length=120)
+    status: str = Field(min_length=1, max_length=64)
+    service: str | None = Field(default=None, max_length=200)
+    metric: str | None = Field(default=None, max_length=200)
+    summary: str = Field(max_length=400)
+    observed_at: datetime | None = None
+
+
+class SessionStreamEvent(PublicModel):
+    event_id: str = Field(min_length=1, max_length=120)
+    sequence: int = Field(ge=1)
+    cursor: str = Field(min_length=1, max_length=2048)
+    session_id: str = Field(min_length=1, max_length=120)
+    event_type: str = Field(min_length=1, max_length=80)
+    timestamp: datetime
+    actor: str = Field(min_length=1, max_length=120)
+    summary: str = Field(max_length=400)
+    session_status: SessionStatus
+    phase: str | None = Field(default=None, max_length=80)
+    tool_summaries: list[ToolResultSummaryView] = Field(default=[], max_length=20)
+    runbook_citations: list[RunbookCitationView] = Field(default=[], max_length=20)
+    pending_human_requests: list[HumanRequestView] = Field(default=[], max_length=10)
+    metadata: dict[str, str | int | float | bool | None] = Field(default={})
+
+
+class SessionStreamHeartbeat(PublicModel):
+    server_time: datetime
+    cursor: str | None = Field(default=None, max_length=2048)
+    session_status: SessionStatus
+
+
+class SessionStreamError(PublicModel):
+    detail: Literal["store_unavailable", "store_read_failed"]

@@ -342,3 +342,42 @@ export interface KnowledgeSearchResponse {
   candidate_count: number;
   reason: string | null;
 }
+
+export interface ToolResultSummaryView {
+  observation_id: string;
+  tool_name: string;
+  status: string;
+  service: string | null;
+  metric: string | null;
+  summary: string;
+  observed_at: string | null;
+}
+
+export interface SessionStreamEvent {
+  event_id: string;
+  sequence: number;
+  cursor: string;
+  session_id: string;
+  event_type: string;
+  timestamp: string;
+  actor: string;
+  summary: string;
+  session_status: SessionStatus;
+  phase: string | null;
+  tool_summaries: ToolResultSummaryView[];
+  runbook_citations: RunbookCitationView[];
+  pending_human_requests: {
+    request_id: string; status: HumanRequestStatus; question: string; created_at: string; expires_at: string;
+  }[];
+  metadata: Record<string, string | number | boolean | null>;
+}
+
+export interface SessionStreamHeartbeat {
+  server_time: string;
+  cursor: string | null;
+  session_status: SessionStatus;
+}
+
+export interface SessionStreamError {
+  detail: 'store_unavailable' | 'store_read_failed';
+}

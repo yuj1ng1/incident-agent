@@ -5,6 +5,7 @@ import socket
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import ArgumentError
+from sqlalchemy.pool import NullPool
 
 DATABASE_URL_ENV = "INCIDENT_AGENT_DATABASE_URL"
 REQUIRED_DRIVER = "mysql+pymysql"
@@ -43,9 +44,15 @@ def database_socket_addresses(url):
     return frozenset(addresses)
 
 
-def get_engine(url=None):
-    """Return a pooled engine for this process, keyed by the resolved URL."""
+def get_engine(url=None, *, pooled=True):
+    """Reuse the process pool by default, or close connections after each use."""
     resolved = url or database_url()
+    connection_options = {
+        "isolation_level": "READ COMMITTED",
+        "connect_args": {"init_command": "SET time_zone='+00:00'"},
+    }
+    if not pooled:
+        return create_engine(resolved, poolclass=NullPool, **connection_options)
     engine = _engines.get(resolved)
     if engine is None:
         engine = create_engine(
@@ -55,8 +62,7 @@ def get_engine(url=None):
             pool_size=5,
             max_overflow=5,
             pool_timeout=30,
-            isolation_level="READ COMMITTED",
-            connect_args={"init_command": "SET time_zone='+00:00'"},
+            **connection_options,
         )
         _engines[resolved] = engine
     return engine

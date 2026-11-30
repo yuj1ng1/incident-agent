@@ -1,0 +1,430 @@
+{
+  "endpoints": {
+    "/api/sessions/{session_id}/events": {
+      "events": {
+        "heartbeat": {
+          "$ref": "#/components/schemas/SessionStreamHeartbeat"
+        },
+        "session_event": {
+          "$ref": "#/components/schemas/SessionStreamEvent"
+        },
+        "stream_error": {
+          "$ref": "#/components/schemas/SessionStreamError"
+        }
+      },
+      "media_type": "text/event-stream"
+    }
+  },
+  "schemas": {
+    "HumanRequestView": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "question": {
+          "maxLength": 2000,
+          "title": "Question",
+          "type": "string"
+        },
+        "request_id": {
+          "maxLength": 120,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "answered",
+            "consumed",
+            "expired",
+            "cancelled"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "status",
+        "question",
+        "created_at",
+        "expires_at"
+      ],
+      "title": "HumanRequestView",
+      "type": "object"
+    },
+    "RunbookCitationView": {
+      "additionalProperties": false,
+      "properties": {
+        "chunk_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Chunk Id",
+          "type": "string"
+        },
+        "citation": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Citation",
+          "type": "string"
+        },
+        "document_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Document Id",
+          "type": "string"
+        },
+        "end_line": {
+          "minimum": 1,
+          "title": "End Line",
+          "type": "integer"
+        },
+        "heading_path": {
+          "maxLength": 500,
+          "title": "Heading Path",
+          "type": "string"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Score"
+        },
+        "service": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Service",
+          "type": "string"
+        },
+        "snippet": {
+          "anyOf": [
+            {
+              "maxLength": 600,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Snippet"
+        },
+        "start_line": {
+          "minimum": 1,
+          "title": "Start Line",
+          "type": "integer"
+        },
+        "title": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "version_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Version Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_id",
+        "version_id",
+        "chunk_id",
+        "service",
+        "title",
+        "heading_path",
+        "start_line",
+        "end_line",
+        "citation",
+        "snippet",
+        "score"
+      ],
+      "title": "RunbookCitationView",
+      "type": "object"
+    },
+    "SessionStatus": {
+      "enum": [
+        "CREATED",
+        "QUEUED",
+        "RUNNING",
+        "WAITING_RETRY",
+        "WAITING_HUMAN",
+        "PAUSED",
+        "COMPLETED",
+        "EXHAUSTED",
+        "FAILED",
+        "CANCELLED"
+      ],
+      "title": "SessionStatus",
+      "type": "string"
+    },
+    "SessionStreamError": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "enum": [
+            "store_unavailable",
+            "store_read_failed"
+          ],
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "detail"
+      ],
+      "title": "SessionStreamError",
+      "type": "object"
+    },
+    "SessionStreamEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Actor",
+          "type": "string"
+        },
+        "cursor": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Cursor",
+          "type": "string"
+        },
+        "event_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "event_type": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Event Type",
+          "type": "string"
+        },
+        "metadata": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default": {},
+          "title": "Metadata",
+          "type": "object"
+        },
+        "pending_human_requests": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/HumanRequestView"
+          },
+          "maxItems": 10,
+          "title": "Pending Human Requests",
+          "type": "array"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Phase"
+        },
+        "runbook_citations": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/RunbookCitationView"
+          },
+          "maxItems": 20,
+          "title": "Runbook Citations",
+          "type": "array"
+        },
+        "sequence": {
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "session_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "session_status": {
+          "$ref": "#/components/schemas/SessionStatus"
+        },
+        "summary": {
+          "maxLength": 400,
+          "title": "Summary",
+          "type": "string"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "tool_summaries": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/ToolResultSummaryView"
+          },
+          "maxItems": 20,
+          "title": "Tool Summaries",
+          "type": "array"
+        }
+      },
+      "required": [
+        "event_id",
+        "sequence",
+        "cursor",
+        "session_id",
+        "event_type",
+        "timestamp",
+        "actor",
+        "summary",
+        "session_status"
+      ],
+      "title": "SessionStreamEvent",
+      "type": "object"
+    },
+    "SessionStreamHeartbeat": {
+      "additionalProperties": false,
+      "properties": {
+        "cursor": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cursor"
+        },
+        "server_time": {
+          "format": "date-time",
+          "title": "Server Time",
+          "type": "string"
+        },
+        "session_status": {
+          "$ref": "#/components/schemas/SessionStatus"
+        }
+      },
+      "required": [
+        "server_time",
+        "session_status"
+      ],
+      "title": "SessionStreamHeartbeat",
+      "type": "object"
+    },
+    "ToolResultSummaryView": {
+      "additionalProperties": false,
+      "properties": {
+        "metric": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metric"
+        },
+        "observation_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Observation Id",
+          "type": "string"
+        },
+        "observed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Observed At"
+        },
+        "service": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Service"
+        },
+        "status": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Status",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 400,
+          "title": "Summary",
+          "type": "string"
+        },
+        "tool_name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Tool Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "observation_id",
+        "tool_name",
+        "status",
+        "summary"
+      ],
+      "title": "ToolResultSummaryView",
+      "type": "object"
+    }
+  }
+}

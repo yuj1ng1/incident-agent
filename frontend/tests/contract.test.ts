@@ -98,3 +98,50 @@ it('checks actual TypeScript response types against live-checked OpenAPI, includ
     rmdirSync(directory);
   }
 }, 35000);
+
+it('checks TypeScript SSE event types against sse-contract.json, including negative probes', () => {
+  const sseContract = JSON.parse(readFileSync(new URL('./sse-contract.json', import.meta.url), 'utf8')) as {
+    endpoints: Record<string, { media_type: string; events: Record<string, Schema> }>;
+    schemas: Record<string, Schema>;
+  };
+  const endpoint = sseContract.endpoints['/api/sessions/{session_id}/events'];
+  expect(endpoint.media_type).toBe('text/event-stream');
+  const typePath = fileURLToPath(new URL('../src/api/types.ts', import.meta.url)).replaceAll('\\', '/');
+  const assertions = [
+    ['SessionStreamEvent', endpoint.events.session_event],
+    ['SessionStreamHeartbeat', endpoint.events.heartbeat],
+    ['SessionStreamError', endpoint.events.stream_error],
+  ] as const;
+  const checks = assertions.map(([name, schema]) =>
+    'type Check_' + name + ' = Assert<Equal<' + name + ', ' + schemaType(schema) + '>>;',
+  );
+  const source = [
+    'import type { SessionStreamEvent, SessionStreamHeartbeat, SessionStreamError } from ' + JSON.stringify(typePath) + ';',
+    'type Normalize<T> = T extends readonly unknown[] ? { [K in keyof T]: Normalize<T[K]> } : T extends object ? { [K in keyof T]: Normalize<T[K]> } : T;',
+    'type Equal<A, B> = (<T>() => T extends Normalize<A> ? 1 : 2) extends (<T>() => T extends Normalize<B> ? 1 : 2) ? true : false;',
+    'type Assert<T extends true> = T;',
+    ...Object.entries(sseContract.schemas).map(([name, schema]) => 'type Schema_' + name + ' = ' + schemaType(schema) + ';'),
+    ...checks,
+    'type Reject_StreamMissingCursor = Assert<Equal<Omit<SessionStreamEvent, "cursor">, SessionStreamEvent> extends false ? true : false>;',
+    'type Reject_StreamErrorDetail = Assert<Equal<Omit<SessionStreamError, "detail"> & { detail: string }, SessionStreamError> extends false ? true : false>;',
+  ].join('\n');
+  const directory = mkdtempSync(join(tmpdir(), 'incident-sse-contract-'));
+  const sourcePath = join(directory, 'contract.ts');
+  const configPath = join(directory, 'tsconfig.json');
+  try {
+    writeFileSync(sourcePath, source);
+    writeFileSync(configPath, JSON.stringify({ compilerOptions: {
+      strict: true, noEmit: true, skipLibCheck: true, target: 'ES2022',
+      module: 'ESNext', moduleResolution: 'Bundler', types: [],
+    }, files: [sourcePath] }));
+    const compiler = fileURLToPath(new URL('../node_modules/typescript/bin/tsc', import.meta.url));
+    const result = spawnSync(process.execPath, [compiler, '--project', configPath], { encoding: 'utf8', timeout: 30000 });
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+  } finally {
+    for (const path of [sourcePath, configPath]) {
+      try { unlinkSync(path); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+    }
+    rmdirSync(directory);
+  }
+}, 35000);

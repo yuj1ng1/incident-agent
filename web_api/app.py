@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
@@ -31,6 +31,7 @@ from web_api.knowledge_views import (
 from web_api.observations import incident_signals
 from web_api.queries import ROOT, RemediationQueries, RuntimeQueries
 from web_api.remediation_views import safe_text
+from web_api.sse import SessionStreamManager
 from web_api.schemas import (
     CompensationRequest,
     Health,
@@ -71,6 +72,11 @@ def create_app(
     embedding_provider=None,
     authorization=None,
     executor_factory=ActionExecutor,
+    sse_poll_interval: float = 0.5,
+    sse_heartbeat_interval: float = 15.0,
+    sse_settle_seconds: float = 30.0,
+    sse_max_heartbeats: int | None = None,
+    sse_store_factory=None,
 ) -> FastAPI:
     if incident_url is None and incident_path is not None:
         incident_url = incident_path
@@ -86,7 +92,11 @@ def create_app(
         CORSMiddleware,
         allow_origins=list(LOCAL_ORIGINS),
         allow_methods=["GET", "POST"] if auth.enabled else ["GET"],
-        allow_headers=["Authorization", "Content-Type"] if auth.enabled else [],
+        allow_headers=(
+            ["Authorization", "Content-Type", "Last-Event-ID"]
+            if auth.enabled
+            else ["Last-Event-ID"]
+        ),
         allow_credentials=False,
     )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
@@ -96,6 +106,16 @@ def create_app(
         resolved_knowledge_url,
         embedding_provider=embedding_provider,
     )
+    sse_streams = SessionStreamManager(
+        runtime_url,
+        include_runtime=include_runtime,
+        poll_interval=sse_poll_interval,
+        heartbeat_interval=sse_heartbeat_interval,
+        settle_seconds=sse_settle_seconds,
+        max_heartbeats=sse_max_heartbeats,
+        store_factory=sse_store_factory,
+    )
+    app.state.sse_streams = sse_streams
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc):
@@ -337,6 +357,33 @@ def create_app(
                     update={"runbook_citations": citations}
                 )
         return result
+
+    @app.get(
+        "/api/sessions/{session_id}/events",
+        response_class=StreamingResponse,
+        responses={
+            200: {
+                "content": {"text/event-stream": {"schema": {"type": "string"}}},
+                "description": "Server-Sent Events stream of persisted session timeline updates.",
+            }
+        },
+    )
+    async def stream_session_events(
+        session_id: str,
+        request: Request,
+        cursor: Annotated[str | None, Query(min_length=1, max_length=2048)] = None,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    ):
+        if auth.enabled and "authorization" in request.headers:
+            auth.authenticate(request)
+        header_cursor = request.headers.get("last-event-id")
+        raw_cursor = header_cursor if header_cursor is not None else cursor
+        return await sse_streams.stream_response(
+            request=request,
+            session_id=session_id,
+            raw_cursor=raw_cursor,
+            limit=limit,
+        )
 
     @app.get(
         "/api/knowledge/documents",

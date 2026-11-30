@@ -1,6 +1,6 @@
 """MySQL Runtime store: short transactions, row locks and fenced claims."""
 from contextlib import contextmanager
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import time
 from uuid import uuid4
@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from db import tables
 from db.config import database_url as configured_database_url, get_engine
 from investigation.checkpoint import encode, projection_digest
+from investigation.event_cursor import EventCursor
 from investigation.models import (
     Checkpoint,
     HumanCommand,
@@ -49,9 +50,16 @@ def _utc_iso(value):
 
 
 class RuntimeStore:
-    def __init__(self, database_url=None, clock=utc_now, *, read_only=False):
+    def __init__(
+        self,
+        database_url=None,
+        clock=utc_now,
+        *,
+        read_only=False,
+        pooled=True,
+    ):
         self.database_url = database_url or configured_database_url()
-        self.engine = get_engine(self.database_url)
+        self.engine = get_engine(self.database_url, pooled=pooled)
         self.clock = clock
         self.read_only = read_only
         try:
@@ -350,6 +358,67 @@ class RuntimeStore:
                 }
                 for row in reversed(list(rows))
             ]
+
+    def events_after(
+        self,
+        session_id: str,
+        *,
+        cursor: EventCursor | None = None,
+        limit: int = 50,
+        db=None,
+    ) -> list[dict]:
+        """Read committed session events after a concurrency-safe cursor."""
+        if not 1 <= limit <= 100:
+            raise RuntimeErrorBase("event_limit_invalid")
+        active_cursor = cursor or EventCursor()
+        if db is None:
+            with self.read() as connection:
+                return self.events_after(
+                    session_id,
+                    cursor=active_cursor,
+                    limit=limit,
+                    db=connection,
+                )
+        self.get(session_id, db)
+        statement = select(tables.investigation_events).where(
+            tables.investigation_events.c.session_id == session_id,
+            tables.investigation_events.c.sequence > active_cursor.floor_seq,
+        )
+        if active_cursor.seen:
+            statement = statement.where(
+                tables.investigation_events.c.sequence.notin_(active_cursor.seen)
+            )
+        rows = db.execute(
+            statement.order_by(tables.investigation_events.c.sequence.asc()).limit(limit)
+        ).mappings()
+        return [
+            {
+                "sequence": row["sequence"],
+                "event_id": row["event_id"],
+                "session_id": row["session_id"],
+                "event_type": row["event_type"],
+                "timestamp": _utc_iso(row["timestamp"]),
+                "actor": row["actor"],
+                "data": _load_document(row["data"]),
+            }
+            for row in rows
+        ]
+
+    def event_timestamps(
+        self,
+        session_id: str,
+        sequences: tuple[int, ...],
+        db,
+    ) -> dict[int, datetime]:
+        """Rebuild the settlement timestamps for previously delivered events."""
+        events = tables.investigation_events.c
+        rows = db.execute(
+            select(events.sequence, events.timestamp).where(
+                events.session_id == session_id,
+                events.sequence.in_(sequences),
+            )
+        )
+        return {seq: stamp.replace(tzinfo=timezone.utc) for seq, stamp in rows}
 
     def checkpoint(self, session, payload, db, keep=4, *, acknowledge=False):
         Checkpoint.model_validate(payload)

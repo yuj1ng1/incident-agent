@@ -190,20 +190,15 @@ def _chunk_item(chunk: KnowledgeChunk) -> KnowledgeChunkItem:
     )
 
 
-def extract_session_runbook_citations(
+def extract_runbook_citations_from_records(
+    records: object,
     *,
-    runtime_url: str | None,
-    session_id: str,
     default_service: str,
+    observation_ids: set[str] | None = None,
+    limit: int = MAX_SESSION_RUNBOOK_CITATIONS,
 ) -> list[RunbookCitationView]:
-    """Read allowlisted search_runbooks citations from a session's checkpoint records."""
-    store = RuntimeStore(runtime_url, read_only=True)
-    with store.read() as db:
-        session = store.get(session_id, db)
-        checkpoint = store.load_checkpoint(session, db)
-
-    records = checkpoint.get("records")
-    if not isinstance(records, list):
+    """Extract bounded, allowlisted runbook citations from checkpoint records."""
+    if not isinstance(records, list) or limit <= 0:
         return []
 
     citations: list[RunbookCitationView] = []
@@ -212,6 +207,10 @@ def extract_session_runbook_citations(
     for record in records:
         if not isinstance(record, dict) or record.get("name") != "search_runbooks":
             continue
+        if observation_ids is not None:
+            observation_id = record.get("observation_id")
+            if not isinstance(observation_id, str) or observation_id not in observation_ids:
+                continue
         result = record.get("result")
         if not isinstance(result, dict) or result.get("status") != "ok":
             continue
@@ -226,7 +225,7 @@ def extract_session_runbook_citations(
         )
 
         for hit in hits:
-            if len(citations) >= MAX_SESSION_RUNBOOK_CITATIONS:
+            if len(citations) >= limit:
                 return citations
             if not isinstance(hit, dict):
                 continue
@@ -307,6 +306,24 @@ def extract_session_runbook_citations(
             citations.append(view)
 
     return citations
+
+
+def extract_session_runbook_citations(
+    *,
+    runtime_url: str | None,
+    session_id: str,
+    default_service: str,
+) -> list[RunbookCitationView]:
+    """Read allowlisted search_runbooks citations from a session's checkpoint records."""
+    store = RuntimeStore(runtime_url, read_only=True)
+    with store.read() as db:
+        session = store.get(session_id, db)
+        checkpoint = store.load_checkpoint(session, db)
+
+    return extract_runbook_citations_from_records(
+        checkpoint.get("records"),
+        default_service=default_service,
+    )
 
 
 class KnowledgeViews:

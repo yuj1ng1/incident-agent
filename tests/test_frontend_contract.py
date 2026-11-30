@@ -5,7 +5,7 @@ from pathlib import Path
 from pydantic import ValidationError
 import pytest
 
-from frontend.tests.export_api_contract import public_contract
+from frontend.tests.export_api_contract import public_contract, sse_contract
 from web_api.schemas import MetricSignal
 
 
@@ -14,6 +14,15 @@ def test_frontend_contract_matches_live_openapi_and_response_serialization():
     expected = json.loads(path.read_text(encoding="utf-8"))
     assert public_contract() == expected, (
         "Public API changed: review frontend types, then regenerate the OpenAPI "
+        "snapshot with frontend/tests/export_api_contract.py"
+    )
+
+
+def test_frontend_sse_contract_matches_live_openapi_and_schemas():
+    path = Path(__file__).resolve().parents[1] / "frontend" / "tests" / "sse-contract.json"
+    expected = json.loads(path.read_text(encoding="utf-8"))
+    assert sse_contract() == expected, (
+        "SSE contract changed: review frontend SSE types, then regenerate the "
         "snapshot with frontend/tests/export_api_contract.py"
     )
 
