@@ -1,26 +1,33 @@
 # Incident Agent
 
-基于 Prometheus 告警、Loki 日志和服务健康检查的 SRE 故障排查 Agent。
+**可恢复的 SRE 故障调查 Agent。** Prometheus 告警触发调查，Agent 在限定预算内查询指标、Loki 日志和已发布的运维手册（Runbook）。MySQL 保存调查进度与证据，支持中断恢复和人工介入。
+
+[![Runtime regression](https://github.com/yuj1ng1/incident-agent/actions/workflows/runtime-tests.yml/badge.svg?branch=main)](https://github.com/yuj1ng1/incident-agent/actions/workflows/runtime-tests.yml)
+
+[无密钥演示](#compose-演示) · [架构与模块](#调查流程) · [检索评测](docs/STAGE2_KNOWLEDGE_ACCEPTANCE_2026-11-21_14-38-26.md)
+
+**订单服务 HTTP 5xx 演练。** 2026-11-23 在隔离环境完成一次真实 DeepSeek 调查，共 6 轮模型请求、13 次工具执行。结论引用已发布手册的具体版本和行号，业务恢复由独立订单查询验证。 [真实模型验收](docs/STAGE2_REAL_MODEL_ACCEPTANCE_2026-11-23_14-33-46.md) · [手册原文高亮](docs/assets/stage2-tool-scope-20261122-r1/version-highlight.png)
+
+<img src="docs/assets/stage2-tool-scope-20261122-r1/session-detail.png" alt="调查工作台展示订单服务的模型轮次、工具预算和待复核结论" width="760">
 
 ## Compose 演示
+
+在项目根目录使用 Docker Compose V2 启动 Linux 容器，验收脚本使用 Python 3.12。
 
 ```powershell
 docker compose up --build -d --wait --wait-timeout 180
 python scripts/stage1_demo_acceptance.py
 ```
 
-打开 [调查工作台](http://127.0.0.1:8088)。默认使用无密钥模型回放，连接实际的订单服务、
-PostgreSQL、Prometheus、Loki、Alloy 和 MySQL。支持服务筛选、告警时间窗曲线与日志，
-验收脚本检查故障、业务恢复以及 MySQL 重启后的事件和调查回读。
+打开 [调查工作台](http://127.0.0.1:8088)，查看告警窗口的指标曲线和日志。演示默认使用无密钥模型回放，实际运行订单服务、PostgreSQL、Prometheus、Loki、Alloy 和 MySQL。验收脚本在本地演示栈触发订单 5xx 并验证业务恢复，随后重启该栈的 MySQL，核对事件和调查能否回读。
 
-固定版本、配置、Windows 审批入口和停止方式见 [第一阶段部署与复跑](docs/STAGE1_DEPLOYMENT_GUIDE_2026-11-21_10-31-39.md)。
-完整回归、真实告警与恢复、迁移兼容和已知限制见 [第一阶段验收记录](docs/STAGE1_ACCEPTANCE_2026-11-15_14-50-13.md)。
-P95 修复与补测见 [第一阶段收官验收](docs/STAGE1_REPAIR_AND_DEMO_ACCEPTANCE_2026-11-21_11-29-58.md)。
+[部署与停止](docs/STAGE1_DEPLOYMENT_GUIDE_2026-11-21_10-31-39.md) · [第一阶段验收](docs/STAGE1_ACCEPTANCE_2026-11-15_14-50-13.md) · [P95 补测](docs/STAGE1_REPAIR_AND_DEMO_ACCEPTANCE_2026-11-21_11-29-58.md)
 
-当前版本：调查由持久化 Runtime 执行，支持人类介入、有限再调查及历史证据归档。
+## 调查流程
 
-调查统一由 `IncidentMonitor → InvestigationManager → Scheduler/Worker → Agent → ToolManager` 执行。
-Agent 保留 Prompt、FunctionCall 解析与回答解释；旧同步 `Agent.investigate()` 已移除。
+`IncidentMonitor → InvestigationManager → Scheduler/Worker → Agent → ToolManager`
+
+Runtime 管理调查状态、Checkpoint、预算和证据归档。Agent 构建模型请求并解析工具调用和结论。FastAPI 和 React 工作台提供调查详情、手册原文、业务恢复记录和审批入口。 [模块说明](#当前内容)
 
 ## 运行环境与结果查询
 
