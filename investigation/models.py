@@ -6,6 +6,10 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+MAX_COMMAND_ID_LENGTH = 120
+MAX_HUMAN_ACTOR_LENGTH = 100
+MAX_HUMAN_TEXT_LENGTH = 4000
+
 
 def utc_now():
     return datetime.now(timezone.utc)
@@ -84,11 +88,16 @@ class RuntimeLimits(Record):
 
 
 class HumanCommand(Record):
-    command_id: str = Field(default_factory=lambda: "cmd-" + uuid4().hex, min_length=1, max_length=120)
+    command_id: str = Field(
+        default_factory=lambda: "cmd-" + uuid4().hex,
+        min_length=1,
+        max_length=MAX_COMMAND_ID_LENGTH,
+    )
     session_id: str = Field(min_length=1)
-    actor: str = Field(min_length=1, max_length=100)
-    command_type: Literal["message", "pause", "resume", "cancel", "answer", "reopen"]
+    actor: str = Field(min_length=1, max_length=MAX_HUMAN_ACTOR_LENGTH)
+    command_type: Literal["message", "pause", "resume", "cancel", "answer", "reopen", "start"]
     payload: dict = Field(default_factory=dict)
+    input_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", repr=False)
     expected_version: int | None = Field(default=None, ge=0)
     created_at: datetime = Field(default_factory=utc_now)
     processed_at: datetime | None = None

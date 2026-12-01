@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import type { IncidentDetail } from '../api/types';
 import { IncidentSignalsPanel } from '../components/IncidentSignalsPanel';
+import { InvestigationStartPanel } from '../components/InvestigationActions';
 import { InvestigationText } from '../components/InvestigationText';
 import { RecoveryVerificationCard } from '../components/RecoveryVerificationCard';
 import { DataState, EmptyState, Fields, OriginValue, PageHeader, Panel, ResultTrustCallout, StatusBadge, TechnicalValue, TimeValue } from '../components/ui';
@@ -17,6 +18,7 @@ export function IncidentDetailPage() {
       {incident && <>
         <div className="detail-banner"><div><span className="eyebrow">INCIDENT</span><h2>{incident.service}</h2><span className="full-id">{incident.incident_id}</span></div><div className="badge-group"><StatusBadge value={incident.severity} /><StatusBadge value={incident.status} /></div></div>
         <div className="detail-layout"><div className="detail-main">
+        <InvestigationStartPanel incident={incident} />
         <RecoveryVerificationCard incident={incident} />
         <p><Link className="text-link" to={`/remediations?incident_id=${encodeURIComponent(incident.incident_id)}`}>查看此 Incident 的修复与补偿提案<ArrowRight size={14} /></Link></p>
         <Panel title="最近告警" subtitle="API 最多返回最近 3 条告警观测；仅凭 source=prometheus 不能认定为真实监控观测">

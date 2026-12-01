@@ -1,5 +1,5 @@
 """MySQL Incident store with per-Incident row locks and durable archives."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 import hashlib
@@ -243,6 +243,24 @@ class IncidentStore:
                 )
             ).mappings().first()
             return self._incident(row, include_history, db) if row else None
+
+    @contextmanager
+    def lock_incident(self, incident_id, db=None):
+        """Yield the locked record and whether it owns its active fingerprint."""
+        with (self.engine.begin() if db is None else nullcontext(db)) as db:
+            row = db.execute(
+                select(tables.incidents)
+                .where(tables.incidents.c.incident_id == incident_id)
+                .with_for_update()
+            ).mappings().first()
+            if row is None:
+                yield None, False
+                return
+            active = tables.incident_active
+            active_id = db.execute(
+                select(active.c.incident_id).where(active.c.fingerprint == row["fingerprint"])
+            ).scalar_one_or_none()
+            yield self._incident(row, False, db), active_id == incident_id
 
     def list_incidents(self, *, status=None, service=None, limit=20, offset=0):
         """Bounded newest-first query; archives are never opened by a list view."""

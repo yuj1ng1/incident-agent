@@ -189,7 +189,7 @@ Prompt 区分提交存在、实例版本自报、进程启动、代码修改、�
 
 ## 本地 Web 工作台
 
-包括总览、Incident/Session 列表与详情，以及 Remediation 的申请、审批、受控执行、独立业务验证和补偿关联，通过现有 FastAPI 读取真实记录。
+工作台提供总览、Incident/Session 列表与详情、实时调查事件，以及 Remediation 的申请、审批、受控执行、独立业务验证和补偿关联。
 API 与前端独立启动；页面和 API 都不会启动第二份 Worker。
 
 在项目根目录的第一个终端启动 API：
@@ -207,8 +207,7 @@ npm run dev
 ```
 
 使用 Node.js 24，访问 [本地工作台](http://127.0.0.1:5173)。默认 API 为 127.0.0.1:8010，
-写操作默认关闭。配置后端 `INCIDENT_AGENT_WEB_OPERATORS` 后，Remediation 操作还需 Bearer 认证、对应权限、有效提案摘要和审批；Incident/Session 接口保持只读。
-后端代码或操作授权配置变化后，需要操作者按部署流程重新加载 API。
+写操作默认关闭。配置后端 `INCIDENT_AGENT_WEB_OPERATORS` 后，持有 `investigate` 权限的操作身份可在 Incident 详情发起调查，在 Session 详情回复待答请求。发起调查沿用该 Incident 的既有预算。回复提交后进入 Runtime 队列，由 Worker 读取并作为调查线索使用。Remediation 的申请、审批和执行仍需要各自的权限，并由既有审批流程校验。默认 Compose 演示提供只读访问。后端代码或操作授权配置变化后，需要重新加载 API。
 
 新增补偿资格、阻断语义、权限配置、逐文件变更和离线验证结果见
 [安全补偿闭环与 Web 工作台交付说明](docs/COMPENSATION_WORKBENCH_2026-10-22_19-02-52.md)。当前未注册真实可执行的安全补偿动作，缺少可信目标时会持久化阻断申请。

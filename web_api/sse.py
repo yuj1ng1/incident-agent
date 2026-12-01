@@ -43,6 +43,7 @@ _SAFE_METADATA_KEYS = frozenset(
         "command_id",
         "request_id",
         "status",
+        "previous_status",
         "result",
         "reason",
         "category",
@@ -71,11 +72,15 @@ _HUMAN_REQUEST_EVENT_TYPES = frozenset(
 
 _EVENT_LABELS = {
     "session_created": "已创建调查 Session",
+    "session_status_changed": "调查状态变更",
+    "investigation_requested": "操作员已发起调查",
     "queued": "调查任务已入队等待执行",
     "worker_claimed": "Worker 已领取调查任务",
     "attempt_started": "已开始新一轮调查尝试",
     "checkpoint_saved": "已持久化调查检查点",
     "human_request_created": "已发起人工信息请求",
+    "answer_requested": "人工回复已入队",
+    "command_processed": "已处理人工命令",
     "human_request_answered": "已收到人工请求回复",
     "human_request_expired": "人工请求已超时",
     "human_request_cancelled": "人工请求已取消",
@@ -110,7 +115,7 @@ def format_sse_frame(
             raise ValueError("invalid_sse_event_id")
         lines.append(f"id: {event_id}")
     lines.append(f"event: {event_name}")
-    for payload_line in data_json.splitlines() or [""]:
+    for payload_line in data_json.split("\n"):
         lines.append(f"data: {payload_line}")
     return "\n".join(lines) + "\n\n"
 
@@ -216,7 +221,7 @@ def _project_event_summary(
     if isinstance(reason, str) and reason:
         parts.append(f"原因={reason}")
     if tool_summaries:
-        parts.append(f"新增观测={len(tool_summaries)}")
+        parts.append(f"记录观测={len(tool_summaries)}")
     return public_text(" · ".join(parts), 400)
 
 

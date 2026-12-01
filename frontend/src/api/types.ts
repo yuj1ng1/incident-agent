@@ -82,8 +82,23 @@ export interface IncidentSignals {
 }
 
 export type RemediationStatus = 'pending' | 'approved' | 'rejected' | 'executing' | 'succeeded' | 'failed' | 'verification_failed' | 'closed';
-export type OperatorPermission = 'request' | 'approve' | 'execute' | 'knowledge_write';
+export type OperatorPermission = 'request' | 'approve' | 'execute' | 'knowledge_write' | 'investigate';
 export interface OperatorView { actor: string; permissions: OperatorPermission[] }
+export interface StartInvestigationRequest { command_id: string }
+export interface AnswerHumanRequest extends StartInvestigationRequest {
+  text: string;
+  expected_version?: number | null;
+}
+export interface InvestigationStartReceipt {
+  command_id: string;
+  incident_id: string;
+  session_id: string;
+}
+export interface HumanAnswerReceipt {
+  command_id: string;
+  session_id: string;
+  request_id: string;
+}
 export interface CompensationTargetView {
   target_id: string; service: string; commit_sha: string; artifact_sha256: string;
   configuration_digest: string; preconditions: string; side_effects: string;

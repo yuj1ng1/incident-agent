@@ -20,6 +20,11 @@ from web_api.schemas import (
     SessionStreamHeartbeat,
 )
 
+INVESTIGATION_WRITES = {
+    "/api/incidents/{incident_id}/investigations": "201",
+    "/api/sessions/{session_id}/human-requests/{request_id}/answer": "202",
+}
+
 
 def references(value):
     if isinstance(value, dict):
@@ -45,8 +50,17 @@ def public_contract():
         and "text/event-stream"
         not in methods["get"].get("responses", {}).get("200", {}).get("content", {})
     }
+    writes = {}
+    for path, status in INVESTIGATION_WRITES.items():
+        operation = openapi["paths"][path]["post"]
+        writes[path] = {
+            "method": "POST",
+            "status": int(status),
+            "request": operation["requestBody"]["content"]["application/json"]["schema"],
+            "response": operation["responses"][status]["content"]["application/json"]["schema"],
+        }
     schemas = {}
-    pending = set(references(responses))
+    pending = set(references([responses, writes]))
     while pending:
         name = pending.pop()
         schemas[name] = openapi["components"]["schemas"][name]
@@ -60,7 +74,10 @@ def public_contract():
         for route in app.routes
         if route.path in responses
     }
-    return {"responses": responses, "schemas": schemas, "serialization": serialization}
+    return {
+        "responses": responses, "writes": writes, "schemas": schemas,
+        "serialization": serialization,
+    }
 
 
 def sse_contract():
@@ -71,6 +88,10 @@ def sse_contract():
     stream_content = get_op["responses"]["200"]["content"]
     if "text/event-stream" not in stream_content:
         raise AssertionError("sse_endpoint_missing_event_stream_content_type")
+    resume_header = next(
+        param["name"] for param in get_op["parameters"]
+        if param["in"] == "header" and param["name"].lower() == "last-event-id"
+    )
 
     _, top_level = models_json_schema(
         [
@@ -84,6 +105,7 @@ def sse_contract():
     endpoints = {
         path: {
             "media_type": "text/event-stream",
+            "resume_header": resume_header,
             "events": {
                 "session_event": {"$ref": "#/components/schemas/SessionStreamEvent"},
                 "heartbeat": {"$ref": "#/components/schemas/SessionStreamHeartbeat"},

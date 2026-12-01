@@ -262,7 +262,7 @@ it.each(['/incidents', '/sessions'])('labels current-page search and counts visi
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
-it('displays every human request state as read-only text without accepting HTML or implying approval', async () => {
+it('displays every human request state as text without accepting HTML or offering actions on past requests', async () => {
   const statuses: HumanRequestStatus[] = ['pending', 'answered', 'consumed', 'expired', 'cancelled'];
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ ...detail, human_requests: statuses.map(status => ({
     request_id: 'req-' + status, status, question: '<script>alert(1)</script> ' + status,
@@ -273,7 +273,7 @@ it('displays every human request state as read-only text without accepting HTML 
   for (const label of ['已回复', '已消费', '已过期', '已取消']) expect(screen.getByText(label)).toBeVisible();
   for (const status of statuses) expect(screen.getByText('<script>alert(1)</script> ' + status)).toBeVisible();
   expect(container.querySelector('script')).toBeNull();
-  expect(screen.getByText(/回复与正式修复审批通过各自的原有流程处理/)).toBeVisible();
+  expect(screen.getByText('请连接具有 investigate 权限的操作身份。')).toBeVisible();
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /批准|执行|提交回复/ })).not.toBeInTheDocument();
   expect(screen.getByRole('progressbar', { name: '模型请求' })).toHaveAttribute('aria-valuenow', '7');

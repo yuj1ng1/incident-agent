@@ -1,9 +1,14 @@
 import { ArrowRight, ArrowUpRight, BookOpen } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { SessionDetail } from '../api/types';
+import { HumanRequestsPanel } from '../components/InvestigationActions';
 import { InvestigationText } from '../components/InvestigationText';
+import { useOperator } from '../components/OperatorAccess';
+import { SessionTimeline } from '../components/SessionTimeline';
 import { DataState, EmptyState, Fields, OriginValue, PageHeader, Panel, ResultTrustCallout, StatusBadge, TechnicalValue, originLabels } from '../components/ui';
 import { useApi } from '../hooks/useApi';
+import { useSessionEvents } from '../hooks/useSessionEvents';
 import { formatTime, recordPath } from '../lib/format';
 import { knowledgeVersionPath } from '../lib/knowledge';
 
@@ -24,14 +29,29 @@ function BudgetBar({ label, used, limit }: { label: string; used: number; limit:
 
 export function SessionDetailPage() {
   const { sessionId = '' } = useParams();
-  const result = useApi<SessionDetail>('/api/sessions/' + encodeURIComponent(sessionId));
+  return <SessionWorkbench key={sessionId} sessionId={sessionId} />;
+}
+
+function SessionWorkbench({ sessionId }: { sessionId: string }) {
+  const result = useApi<SessionDetail>('/api/sessions/' + encodeURIComponent(sessionId), true);
   const detail = result.data;
+  const { token } = useOperator();
+  const timeline = useSessionEvents(sessionId, token, detail !== null);
+  const refreshed = useRef(0);
+  const { loading, reload } = result;
+  useEffect(() => {
+    if (!loading && timeline.snapshotRevision > refreshed.current) {
+      refreshed.current = timeline.snapshotRevision;
+      reload();
+    }
+  }, [loading, reload, timeline.snapshotRevision]);
   const checkpointLimits = detail?.limits_source === 'session_checkpoint' ? detail.limits : null;
   return <>
     <PageHeader title="Session 详情" description="调查结论、可信度审查、证据来源、资源用量与后续处理进度。"
       back={{ to: '/sessions', label: '返回 Sessions' }} loading={result.loading}
       reload={result.reload} fetchedAt={result.fetchedAt} />
-    <DataState loading={result.loading} error={result.error} retry={result.reload}>
+    {detail && result.error && <p role="alert" className="operation-error snapshot-error">详情更新失败，当前显示上次读取的数据。{result.error}</p>}
+    <DataState loading={result.loading && !detail} error={detail ? null : result.error} retry={result.reload}>
       {detail && <>
         <div className="detail-banner">
           <div><span className="eyebrow">INVESTIGATION SESSION</span><h2>{detail.session.service}</h2><span className="full-id">{detail.session.session_id}</span></div>
@@ -42,6 +62,7 @@ export function SessionDetailPage() {
         </div>
         <div className="detail-layout">
           <div className="detail-main">
+            <HumanRequestsPanel detail={detail} events={timeline.events} reload={reload} />
             <Panel title="Incident 累计预算" subtitle="同一授权组共享额度，包含相关 Session 的已用次数">
               <div className="budget-grid">
                 <BudgetBar label="尝试次数" used={detail.incident_budget_usage.attempts} limit={checkpointLimits?.max_attempts ?? null} />
@@ -105,18 +126,9 @@ export function SessionDetailPage() {
                 </ul>
               </Panel>
             )}
-            <Panel title="人工请求" subtitle="调查中提出的问题及其回复状态">
-              {detail.human_requests.length ? <div className="human-request-list">{detail.human_requests.map(request =>
-                <article className="human-request" key={request.request_id}>
-                  <div className="record-heading"><StatusBadge value={request.status} /><code className="full-id">{request.request_id}</code></div>
-                  <p className="answer-text">{request.question}</p>
-                  <div className="human-request-times"><span>创建：{formatTime(request.created_at)}</span><span>到期：{formatTime(request.expires_at)}</span></div>
-                </article>,
-              )}</div> : <EmptyState title="暂无人工请求" description="此 Session 没有记录向人类提出的问题。" />}
-              <p className="panel-footnote">工作台仅查看请求；回复与正式修复审批通过各自的原有流程处理。</p>
-            </Panel>
           </div>
           <aside className="detail-aside" aria-label="Session 调查信息和后续处理">
+            <SessionTimeline events={timeline.events} connection={timeline.connection} reconnect={timeline.reconnect} />
             <Panel title="调查信息" action={<Link className="text-link" to={recordPath('incidents', detail.session.incident_id)}>关联 Incident<ArrowRight size={14} /></Link>}>
               <Fields items={[
                 ['数据来源', detail.investigation_result ? originLabels[detail.origin_status] : <OriginValue status={detail.origin_status} evidenceOrigin={detail.evidence_origin} note={detail.origin_note} />],

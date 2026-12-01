@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Path as PathParam, Query, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -14,15 +14,17 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from investigation.models import SessionStatus
+from investigation.manager import InvestigationManager
+from investigation.models import HumanCommand, SessionStatus
 from investigation.state import RuntimeErrorBase, RuntimeIntegrityError
+from investigation.store import RuntimeStore
 from incident_store import IncidentStore
 from knowledge.models import KnowledgeError
 from models.remediation import RemediationStatus
 from remediation.executor import ActionExecutor
 from remediation.state import RemediationError
 from remediation.store import RemediationStore, StoreError
-from web_api.auth import LOCAL_ORIGINS, WebAuthorization
+from web_api.auth import LOCAL_ORIGINS, Operator, WebAuthorization
 from web_api.knowledge_views import (
     KnowledgeViews,
     extract_session_runbook_citations,
@@ -33,11 +35,14 @@ from web_api.queries import ROOT, RemediationQueries, RuntimeQueries
 from web_api.remediation_views import safe_text
 from web_api.sse import SessionStreamManager
 from web_api.schemas import (
+    AnswerHumanRequest,
     CompensationRequest,
     Health,
+    HumanAnswerReceipt,
     IncidentDetail,
     IncidentPage,
     IncidentSignals,
+    InvestigationStartReceipt,
     KnowledgeDocumentImportRequest,
     KnowledgeDocumentPage,
     KnowledgeImportResponse,
@@ -53,11 +58,56 @@ from web_api.schemas import (
     RemediationPage,
     SessionDetail,
     SessionPage,
+    StartInvestigationRequest,
 )
 
 logger = logging.getLogger(__name__)
 PageLimit = Annotated[int, Query(ge=1, le=100)]
 PageOffset = Annotated[int, Query(ge=0, le=10000)]
+RecordId = Annotated[str, PathParam(min_length=1, max_length=120)]
+
+_INVESTIGATION_NOT_FOUND = {"incident_not_found", "session_not_found", "human_request_not_found"}
+_INVESTIGATION_CONFLICTS = {
+    "active_session_exists",
+    "cancelled_requires_human_reopen",
+    "command_id_conflict",
+    "command_state_version_conflict",
+    "exhausted_requires_human_reauthorization",
+    "failure_backoff",
+    "fresh_alert_observation_required",
+    "human_context_size_limit",
+    "human_request_answer_pending",
+    "human_request_expired",
+    "human_request_not_pending",
+    "human_request_session_mismatch",
+    "incident_attempt_budget_exhausted",
+    "incident_duration_exhausted",
+    "incident_has_no_alert",
+    "incident_model_budget_exhausted",
+    "incident_not_active",
+    "incident_resume_budget_exhausted",
+    "incident_tool_budget_exhausted",
+    "investigation_state_changed",
+    "investigation_suspended",
+    "non_retryable_failure_requires_human_reopen",
+    "policy_cooldown",
+    "policy_failure_limit",
+    "policy_minimum_interval",
+    "previous_projection_pending",
+    "session_budget_exhausted",
+    "session_command_limit",
+    "session_not_waiting_for_answer",
+    "session_terminal",
+}
+
+
+def _investigation_error(exc: RuntimeErrorBase) -> HTTPException | None:
+    code = str(exc)
+    if code in _INVESTIGATION_NOT_FOUND:
+        return HTTPException(404, detail=code)
+    if code in _INVESTIGATION_CONFLICTS:
+        return HTTPException(409, detail=code)
+    return None
 
 
 def create_app(
@@ -92,11 +142,7 @@ def create_app(
         CORSMiddleware,
         allow_origins=list(LOCAL_ORIGINS),
         allow_methods=["GET", "POST"] if auth.enabled else ["GET"],
-        allow_headers=(
-            ["Authorization", "Content-Type", "Last-Event-ID"]
-            if auth.enabled
-            else ["Last-Event-ID"]
-        ),
+        allow_headers=["Authorization", "Content-Type", "Last-Event-ID"],
         allow_credentials=False,
     )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
@@ -120,9 +166,10 @@ def create_app(
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc):
         # FastAPI's default errors echo invalid input, including caller secrets.
-        if request.url.path.startswith("/api/remediations") or (
+        path = request.url.path
+        if path.startswith("/api/remediations") or (
             request.method == "POST"
-            and request.url.path.startswith("/api/knowledge")
+            and path.startswith(("/api/knowledge", "/api/incidents/", "/api/sessions/"))
         ):
             return JSONResponse(status_code=422, content={"detail": "invalid_request"})
         return await request_validation_exception_handler(request, exc)
@@ -156,7 +203,8 @@ def create_app(
 
     def query_failure(request: Request, exc: Exception):
         # Diagnostic class/errno only: never log input records or credential text.
-        logger.error("Read-only API query failed category=%s errno=%s", type(exc).__name__, getattr(exc, "errno", None))
+        operation = "Read-only API query" if request.method == "GET" else "API write operation"
+        logger.error("%s failed category=%s errno=%s", operation, type(exc).__name__, getattr(exc, "errno", None))
         unavailable = isinstance(exc, (FileNotFoundError, OperationalError)) or (
             isinstance(exc, RuntimeIntegrityError)
             and str(exc) in {"runtime_schema_not_migrated", "runtime_database_unavailable"}
@@ -193,6 +241,19 @@ def create_app(
     def operator_identity(request: Request):
         operator = auth.authenticate(request)
         return OperatorView(actor=operator.actor, permissions=sorted(operator.permissions))
+
+    def investigation_manager(*, incident_required=False):
+        try:
+            store = RuntimeStore(runtime_url)
+            incidents = IncidentStore(incident_url, read_only=True) if incident_required else None
+        except RuntimeError as exc:
+            if str(exc) not in {
+                "database_url_not_configured", "database_url_invalid",
+                "mysql_pymysql_database_url_required",
+            }:
+                raise
+            raise HTTPException(503, "store_unavailable") from None
+        return InvestigationManager(store, incidents)
 
     @app.get("/api/remediations", response_model=RemediationPage)
     def list_remediations(
@@ -329,6 +390,31 @@ def create_app(
             raise HTTPException(status_code=404, detail="incident_not_found")
         return result
 
+    @app.post(
+        "/api/incidents/{incident_id}/investigations",
+        response_model=InvestigationStartReceipt,
+        status_code=201,
+    )
+    def start_investigation(
+        incident_id: RecordId,
+        body: StartInvestigationRequest,
+        operator: Operator = Depends(auth.require("investigate")),
+    ):
+        if not include_runtime:
+            raise HTTPException(404, "session_not_found")
+        try:
+            session_id = investigation_manager(incident_required=True).enqueue_manual(
+                incident_id, actor=operator.actor, command_id=body.command_id,
+            )
+        except RuntimeErrorBase as exc:
+            failure = _investigation_error(exc)
+            if failure is None:
+                raise
+            raise failure from None
+        return InvestigationStartReceipt(
+            command_id=body.command_id, incident_id=incident_id, session_id=session_id,
+        )
+
     @app.get("/api/incidents/{incident_id}/signals", response_model=IncidentSignals)
     async def get_incident_signals(incident_id: str):
         incident = await run_in_threadpool(queries.incident_record, incident_id)
@@ -358,6 +444,38 @@ def create_app(
                 )
         return result
 
+    @app.post(
+        "/api/sessions/{session_id}/human-requests/{request_id}/answer",
+        response_model=HumanAnswerReceipt,
+        status_code=202,
+    )
+    def answer_human_request(
+        session_id: RecordId,
+        request_id: RecordId,
+        body: AnswerHumanRequest,
+        operator: Operator = Depends(auth.require("investigate")),
+    ):
+        if not include_runtime:
+            raise HTTPException(404, "session_not_found")
+        command = HumanCommand(
+            command_id=body.command_id,
+            session_id=session_id,
+            actor=operator.actor,
+            command_type="answer",
+            payload={"request_id": request_id, "text": body.text},
+            expected_version=body.expected_version,
+        )
+        try:
+            investigation_manager().submit(command, require_pending_answer=True)
+        except RuntimeErrorBase as exc:
+            failure = _investigation_error(exc)
+            if failure is None:
+                raise
+            raise failure from None
+        return HumanAnswerReceipt(
+            command_id=body.command_id, session_id=session_id, request_id=request_id,
+        )
+
     @app.get(
         "/api/sessions/{session_id}/events",
         response_class=StreamingResponse,
@@ -373,11 +491,11 @@ def create_app(
         request: Request,
         cursor: Annotated[str | None, Query(min_length=1, max_length=2048)] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
+        last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
     ):
         if auth.enabled and "authorization" in request.headers:
             auth.authenticate(request)
-        header_cursor = request.headers.get("last-event-id")
-        raw_cursor = header_cursor if header_cursor is not None else cursor
+        raw_cursor = last_event_id if last_event_id is not None else cursor
         return await sse_streams.stream_response(
             request=request,
             session_id=session_id,

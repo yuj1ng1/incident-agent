@@ -22,6 +22,7 @@ from investigation.models import (
     utc_now,
 )
 from investigation.state import (
+    CommandInsertConflict,
     LostClaim,
     RuntimeErrorBase,
     RuntimeIntegrityError,
@@ -192,14 +193,14 @@ class RuntimeStore:
             statement = statement.limit(limit).offset(offset)
         return self._sessions(db.execute(statement).mappings())
 
-    def latest_session(self, incident_id, db):
-        statement = (
-            select(tables.investigation_sessions)
-            .where(tables.investigation_sessions.c.incident_id == incident_id)
-            .order_by(tables.investigation_sessions.c.created_seq.desc())
-            .limit(1)
-        )
-        row = db.execute(statement).mappings().first()
+    def latest_session(self, incident_id, db, *, exclude_session_id=None):
+        sessions = tables.investigation_sessions
+        statement = select(sessions).where(sessions.c.incident_id == incident_id)
+        if exclude_session_id is not None:
+            statement = statement.where(sessions.c.session_id != exclude_session_id)
+        row = db.execute(
+            statement.order_by(sessions.c.created_seq.desc()).limit(1)
+        ).mappings().first()
         return self._session(row) if row is not None else None
 
     def budget_usage(self, session, db):
@@ -302,6 +303,14 @@ class RuntimeStore:
         ).rowcount
         if changed != 1:
             raise StateVersionConflict("session_version_conflict")
+        if previous_status != validated.status:
+            self.event(
+                db,
+                session.session_id,
+                "session_status_changed",
+                previous_status=previous_status.value,
+                status=validated.status.value,
+            )
         visible = TERMINAL | {S.WAITING_HUMAN, S.PAUSED}
         if validated.status in visible and (
             previous_status != validated.status
@@ -658,10 +667,11 @@ class RuntimeStore:
         ]
 
     def command_count(self, db, session_id):
+        commands = tables.investigation_commands
         return db.execute(
             select(func.count())
-            .select_from(tables.investigation_commands)
-            .where(tables.investigation_commands.c.session_id == session_id)
+            .select_from(commands)
+            .where(commands.c.session_id == session_id, commands.c.command_type != "start")
         ).scalar_one()
 
     def command_text_bytes(self, db, session_id):
@@ -679,16 +689,21 @@ class RuntimeStore:
         return total
 
     def insert_command(self, db, command):
-        db.execute(
-            tables.investigation_commands.insert().values(
-                command_id=command.command_id,
-                session_id=command.session_id,
-                status=command.processing_status,
-                command_type=command.command_type,
-                created_at=_utc_naive(self.clock()),
-                data=command.model_dump_json(),
+        try:
+            db.execute(
+                tables.investigation_commands.insert().values(
+                    command_id=command.command_id,
+                    session_id=command.session_id,
+                    status=command.processing_status,
+                    command_type=command.command_type,
+                    created_at=_utc_naive(self.clock()),
+                    data=command.model_dump_json(),
+                )
             )
-        )
+        except IntegrityError as exc:
+            if getattr(exc.orig, "args", [None])[0] == 1062:
+                raise CommandInsertConflict("command_id_conflict") from None
+            raise
 
     def update_command(self, db, command):
         db.execute(
@@ -716,6 +731,13 @@ class RuntimeStore:
         for row in db.execute(statement).mappings():
             values.append(HumanRequest.model_validate(_load_document(row["data"])))
         return values
+
+    def request(self, db, request_id):
+        requests = tables.human_requests
+        value = db.execute(
+            select(requests.c.data).where(requests.c.request_id == request_id)
+        ).scalar_one_or_none()
+        return HumanRequest.model_validate(_load_document(value)) if value else None
 
     def put_request(self, db, request):
         db.execute(

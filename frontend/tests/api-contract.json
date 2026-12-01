@@ -243,6 +243,42 @@
       "title": "AlertSummary",
       "type": "object"
     },
+    "AnswerHumanRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "command_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_.:-]+$",
+          "title": "Command Id",
+          "type": "string"
+        },
+        "expected_version": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Expected Version"
+        },
+        "text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command_id",
+        "text"
+      ],
+      "title": "AnswerHumanRequest",
+      "type": "object"
+    },
     "AuditView": {
       "additionalProperties": false,
       "properties": {
@@ -722,6 +758,30 @@
         "configuration_summary"
       ],
       "title": "DemoRecoveryView",
+      "type": "object"
+    },
+    "HumanAnswerReceipt": {
+      "additionalProperties": false,
+      "properties": {
+        "command_id": {
+          "title": "Command Id",
+          "type": "string"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        },
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command_id",
+        "session_id",
+        "request_id"
+      ],
+      "title": "HumanAnswerReceipt",
       "type": "object"
     },
     "HumanRequestView": {
@@ -1266,6 +1326,30 @@
         "investigated_at"
       ],
       "title": "InvestigationHistory",
+      "type": "object"
+    },
+    "InvestigationStartReceipt": {
+      "additionalProperties": false,
+      "properties": {
+        "command_id": {
+          "title": "Command Id",
+          "type": "string"
+        },
+        "incident_id": {
+          "title": "Incident Id",
+          "type": "string"
+        },
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command_id",
+        "incident_id",
+        "session_id"
+      ],
+      "title": "InvestigationStartReceipt",
       "type": "object"
     },
     "InvestigationStatus": {
@@ -1954,7 +2038,8 @@
               "request",
               "approve",
               "execute",
-              "knowledge_write"
+              "knowledge_write",
+              "investigate"
             ],
             "type": "string"
           },
@@ -3360,6 +3445,23 @@
       "title": "SignalWindow",
       "type": "object"
     },
+    "StartInvestigationRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "command_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_.:-]+$",
+          "title": "Command Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command_id"
+      ],
+      "title": "StartInvestigationRequest",
+      "type": "object"
+    },
     "VerificationCheckView": {
       "additionalProperties": false,
       "properties": {
@@ -3578,6 +3680,28 @@
       "exclude_defaults": false,
       "exclude_none": false,
       "exclude_unset": false
+    }
+  },
+  "writes": {
+    "/api/incidents/{incident_id}/investigations": {
+      "method": "POST",
+      "request": {
+        "$ref": "#/components/schemas/StartInvestigationRequest"
+      },
+      "response": {
+        "$ref": "#/components/schemas/InvestigationStartReceipt"
+      },
+      "status": 201
+    },
+    "/api/sessions/{session_id}/human-requests/{request_id}/answer": {
+      "method": "POST",
+      "request": {
+        "$ref": "#/components/schemas/AnswerHumanRequest"
+      },
+      "response": {
+        "$ref": "#/components/schemas/HumanAnswerReceipt"
+      },
+      "status": 202
     }
   }
 }

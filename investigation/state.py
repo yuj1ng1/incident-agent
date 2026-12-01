@@ -17,6 +17,10 @@ class StateVersionConflict(RuntimeIntegrityError):
     """Unexpected stale CAS write, distinct from an expired Worker claim."""
 
 
+class CommandInsertConflict(RuntimeErrorBase):
+    """A concurrent transaction has already persisted the command ID."""
+
+
 class AttemptToolBudgetExhausted(RuntimeErrorBase):
     """A soft per-attempt limit; session limits and fencing are separate."""
 

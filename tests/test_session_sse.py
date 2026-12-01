@@ -28,7 +28,13 @@ from investigation.state import RuntimeErrorBase, RuntimeIntegrityError
 from runtime_support import SHA, create_runtime, create_session
 from web_api.app import create_app
 from web_api.auth import WebAuthorization
-from web_api.sse import SessionStreamManager
+from web_api.sse import SessionStreamManager, format_sse_frame
+
+
+def test_sse_frame_keeps_unicode_separators_inside_json_strings():
+    payload = json.dumps({"summary": "工具\u2028摘要\u2029已保存"}, ensure_ascii=False)
+    wire = format_sse_frame("session_event", payload, event_id="v1:0:1")
+    assert wire.split("\n") == ["id: v1:0:1", "event: session_event", f"data: {payload}", "", ""]
 
 
 def _parse_sse_frames(body: str) -> list[dict]:

@@ -20,22 +20,23 @@ interface Schema {
 }
 const contract = JSON.parse(readFileSync(new URL('./api-contract.json', import.meta.url), 'utf8')) as {
   responses: Record<string, Schema>;
+  writes: Record<string, { method: string; status: number; request: Schema; response: Schema }>;
   schemas: Record<string, Schema>;
   serialization: Record<string, { exclude_unset: boolean; exclude_defaults: boolean; exclude_none: boolean }>;
 };
 
-function schemaType(schema: Schema): string {
-  if (schema.$ref) return 'Schema_' + schema.$ref.split('/').at(-1);
-  if (schema.anyOf) return '(' + schema.anyOf.map(schemaType).join(' | ') + ')';
+function schemaType(schema: Schema, input = false): string {
+  if (schema.$ref) return (input ? 'Input_' : 'Schema_') + schema.$ref.split('/').at(-1);
+  if (schema.anyOf) return '(' + schema.anyOf.map(type => schemaType(type, input)).join(' | ') + ')';
   if ('const' in schema) return JSON.stringify(schema.const);
   if (schema.enum) return schema.enum.map(value => JSON.stringify(value)).join(' | ');
-  if (schema.type === 'array') return 'Array<' + schemaType(schema.items!) + '>';
-  if (schema.type === 'object' && typeof schema.additionalProperties === 'object') return 'Record<string, ' + schemaType(schema.additionalProperties) + '>';
+  if (schema.type === 'array') return 'Array<' + schemaType(schema.items!, input) + '>';
+  if (schema.type === 'object' && typeof schema.additionalProperties === 'object') return 'Record<string, ' + schemaType(schema.additionalProperties, input) + '>';
   if (schema.type === 'object') return '{ ' + Object.entries(schema.properties || {}).map(([name, field]) => {
     // These responses include defaults. The Python test verifies live response
     // serialization flags, so a default cannot silently become an absent field.
-    const optional = !schema.required?.includes(name) && !('default' in field);
-    return JSON.stringify(name) + (optional ? '?' : '') + ': ' + schemaType(field);
+    const optional = !schema.required?.includes(name) && (input || !('default' in field));
+    return JSON.stringify(name) + (optional ? '?' : '') + ': ' + schemaType(field, input);
   }).join('; ') + ' }';
   if (schema.type === 'integer' || schema.type === 'number') return 'number';
   if (['string', 'boolean', 'null'].includes(schema.type || '')) return schema.type!;
@@ -57,14 +58,26 @@ it('checks actual TypeScript response types against live-checked OpenAPI, includ
     ['KnowledgeVersionDetail', '/api/knowledge/documents/{document_id}/versions/{version_id}'],
     ['KnowledgeSearchResponse', '/api/knowledge/search'],
   ].map(([name, path]) => 'type Check_' + name + ' = Assert<Equal<' + name + ', ' + schemaType(contract.responses[path]) + '>>;');
+  const writeAssertions = [
+    ['/api/incidents/{incident_id}/investigations', 'StartInvestigationRequest', 'InvestigationStartReceipt', 201],
+    ['/api/sessions/{session_id}/human-requests/{request_id}/answer', 'AnswerHumanRequest', 'HumanAnswerReceipt', 202],
+  ] as const;
+  for (const [path, request, response, status] of writeAssertions) {
+    const actual = contract.writes[path];
+    expect(actual.method).toBe('POST');
+    expect(actual.status).toBe(status);
+    assertions.push(`type Check_${request} = Assert<Equal<${request}, ${schemaType(actual.request, true)}>>;`);
+    assertions.push(`type Check_${response} = Assert<Equal<${response}, ${schemaType(actual.response)}>>;`);
+  }
   // Flatten intersections in retained investigation records without widening
   // literal unions or dropping optional/nullable fields.
   const source = [
-    'import type { IncidentPage, IncidentDetail, IncidentSignals, IncidentSummary, SessionPage, SessionDetail, SessionSummary, SessionStatus, RemediationPage, RemediationDetail, OperatorView, KnowledgeDocumentPage, KnowledgeVersionDetail, KnowledgeSearchResponse } from ' + JSON.stringify(typePath) + ';',
+    'import type { IncidentPage, IncidentDetail, IncidentSignals, IncidentSummary, SessionPage, SessionDetail, SessionSummary, SessionStatus, RemediationPage, RemediationDetail, OperatorView, KnowledgeDocumentPage, KnowledgeVersionDetail, KnowledgeSearchResponse, StartInvestigationRequest, InvestigationStartReceipt, AnswerHumanRequest, HumanAnswerReceipt } from ' + JSON.stringify(typePath) + ';',
     'type Normalize<T> = T extends readonly unknown[] ? { [K in keyof T]: Normalize<T[K]> } : T extends object ? { [K in keyof T]: Normalize<T[K]> } : T;',
     'type Equal<A, B> = (<T>() => T extends Normalize<A> ? 1 : 2) extends (<T>() => T extends Normalize<B> ? 1 : 2) ? true : false;',
     'type Assert<T extends true> = T;',
     ...Object.entries(contract.schemas).map(([name, schema]) => 'type Schema_' + name + ' = ' + schemaType(schema) + ';'),
+    ...Object.entries(contract.schemas).map(([name, schema]) => 'type Input_' + name + ' = ' + schemaType(schema, true) + ';'),
     ...assertions,
     'type Check_Status = Assert<Equal<SessionStatus, Schema_SessionStatus>>;',
     // Negative probes ensure the equality check rejects common drift cases.
@@ -101,11 +114,12 @@ it('checks actual TypeScript response types against live-checked OpenAPI, includ
 
 it('checks TypeScript SSE event types against sse-contract.json, including negative probes', () => {
   const sseContract = JSON.parse(readFileSync(new URL('./sse-contract.json', import.meta.url), 'utf8')) as {
-    endpoints: Record<string, { media_type: string; events: Record<string, Schema> }>;
+    endpoints: Record<string, { media_type: string; resume_header: string; events: Record<string, Schema> }>;
     schemas: Record<string, Schema>;
   };
   const endpoint = sseContract.endpoints['/api/sessions/{session_id}/events'];
   expect(endpoint.media_type).toBe('text/event-stream');
+  expect(endpoint.resume_header).toBe('Last-Event-ID');
   const typePath = fileURLToPath(new URL('../src/api/types.ts', import.meta.url)).replaceAll('\\', '/');
   const assertions = [
     ['SessionStreamEvent', endpoint.events.session_event],

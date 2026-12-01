@@ -44,7 +44,7 @@ export function App() {
     </aside>
     <div className="workspace"><div className="topbar"><nav className="breadcrumbs" aria-label="面包屑"><span className="workspace-name">工作台</span><ChevronRight size={14} aria-hidden="true" />
       {detail ? <><Link to={sectionPath}>{section}</Link><ChevronRight size={14} aria-hidden="true" /><span aria-current="page">{section === '知识库' ? '版本原文' : '详情'}</span></> : <span aria-current="page">{section}</span>}
-      </nav><span className="read-only"><LockKeyhole size={13} aria-hidden="true" />{section === 'Remediations' || section === '知识库' ? '写操作需后端授权' : '只读模式'}</span></div>
+      </nav><span className="read-only"><LockKeyhole size={13} aria-hidden="true" />{detail || section === 'Remediations' || section === '知识库' ? '写操作需后端授权' : '只读模式'}</span></div>
       {import.meta.env.VITE_SYNTHETIC_DEMO === '1' && <div className="demo-banner" role="note">合成测试环境 · 仅临时夹具 · 非生产运行结果</div>}
       <main id="main-content"><Routes>
         <Route path="/" element={<OverviewPage />} />

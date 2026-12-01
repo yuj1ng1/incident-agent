@@ -12,7 +12,8 @@
           "$ref": "#/components/schemas/SessionStreamError"
         }
       },
-      "media_type": "text/event-stream"
+      "media_type": "text/event-stream",
+      "resume_header": "Last-Event-ID"
     }
   },
   "schemas": {

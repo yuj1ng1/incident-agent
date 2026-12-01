@@ -6,12 +6,13 @@ import os
 from typing import Literal
 
 from fastapi import HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from investigation.models import MAX_HUMAN_ACTOR_LENGTH
 from remediation.approval import actor_name
 
 LOCAL_ORIGINS = ("http://127.0.0.1:5173", "http://localhost:5173")
-Permission = Literal["request", "approve", "execute", "knowledge_write"]
+Permission = Literal["request", "approve", "execute", "knowledge_write", "investigate"]
 
 
 class Operator(BaseModel):
@@ -19,6 +20,12 @@ class Operator(BaseModel):
     actor: str = Field(min_length=1, max_length=200)
     token_sha256: str = Field(pattern=r"^[0-9a-f]{64}$", repr=False)
     permissions: frozenset[Permission] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_investigator_identity(self):
+        if "investigate" in self.permissions and len(self.actor) > MAX_HUMAN_ACTOR_LENGTH:
+            raise ValueError("investigation_actor_too_long")
+        return self
 
 
 class WebAuthorization:

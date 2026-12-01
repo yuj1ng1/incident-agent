@@ -4,12 +4,19 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from investigation.models import RuntimeLimits, SessionStatus
+from investigation.models import (
+    MAX_COMMAND_ID_LENGTH,
+    MAX_HUMAN_TEXT_LENGTH,
+    RuntimeLimits,
+    SessionStatus,
+)
 from investigation.result_trust import ResultTrust
 from knowledge.chunker import DEFAULT_MAX_MARKDOWN_BYTES
 from models.investigation import InvestigationStatus
 from models.recovery import Reason as RecoveryReason
 from web_api.auth import Permission
+
+COMMAND_ID_PATTERN = r"^[a-zA-Z0-9_.:-]+$"
 
 
 class PublicModel(BaseModel):
@@ -220,7 +227,7 @@ class RemediationDetail(RemediationSummary):
 
 
 class RemediationCommand(PublicModel):
-    command_id: str = Field(min_length=1, max_length=200, pattern=r"^[a-zA-Z0-9_.:-]+$")
+    command_id: str = Field(min_length=1, max_length=200, pattern=COMMAND_ID_PATTERN)
     proposal_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
@@ -383,6 +390,36 @@ class HumanRequestView(PublicModel):
     question: str = Field(max_length=2000)
     created_at: datetime
     expires_at: datetime
+
+
+class StartInvestigationRequest(PublicModel):
+    command_id: str = Field(
+        min_length=1, max_length=MAX_COMMAND_ID_LENGTH, pattern=COMMAND_ID_PATTERN,
+    )
+
+
+class AnswerHumanRequest(StartInvestigationRequest):
+    text: str = Field(min_length=1, max_length=MAX_HUMAN_TEXT_LENGTH, strict=True)
+    expected_version: int | None = Field(default=None, ge=0, strict=True)
+
+    @field_validator("text")
+    @classmethod
+    def nonblank_answer(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("answer_text_required")
+        return value
+
+
+class InvestigationStartReceipt(PublicModel):
+    command_id: str
+    incident_id: str
+    session_id: str
+
+
+class HumanAnswerReceipt(PublicModel):
+    command_id: str
+    session_id: str
+    request_id: str
 
 
 class RunbookCitationView(PublicModel):

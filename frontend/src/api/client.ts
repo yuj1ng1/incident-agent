@@ -1,5 +1,5 @@
 export class ApiError extends Error {
-  constructor(message: string, readonly status?: number) { super(message); }
+  constructor(message: string, readonly status?: number, readonly code?: string) { super(message); }
 }
 
 export function apiBaseUrl(value = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8010'): string {
@@ -37,6 +37,39 @@ const operationErrors: Record<string, string> = {
   safe_compensation_target_not_registered: '没有注册经过验证的安全补偿目标，本次操作被阻断。',
   original_execution_unknown: '原动作结果未知，请先核查，不能再次执行或盲目补偿。',
   command_id_conflict: '操作标识与已保存的请求冲突，请刷新核查已有记录。',
+  active_session_exists: '这个 Incident 已有活跃调查，请在 Sessions 中查看进度。',
+  incident_not_found: '没有找到这条记录，请核对 Incident ID。',
+  incident_not_active: '当前 Incident 已结束或告警已解除，无法发起调查。',
+  incident_has_no_alert: '此 Incident 缺少告警观测，无法发起调查。',
+  incident_attempt_budget_exhausted: '该 Incident 的调查尝试额度已用尽。',
+  incident_model_budget_exhausted: '该 Incident 的模型调用额度已用尽。',
+  incident_tool_budget_exhausted: '该 Incident 的工具执行额度已用尽。',
+  incident_resume_budget_exhausted: '该 Incident 的调查恢复额度已用尽。',
+  incident_duration_exhausted: '该 Incident 的调查时长额度已用尽。',
+  exhausted_requires_human_reauthorization: '该 Incident 的调查额度已用尽，需要通过受控流程重新授权。',
+  cancelled_requires_human_reopen: '上一个调查已取消，需要通过受控流程重新开启。',
+  non_retryable_failure_requires_human_reopen: '上一个调查遇到不可自动重试的失败，需要通过受控流程重新开启。',
+  policy_cooldown: '该 Incident 仍在调查冷却期，请稍后再试。',
+  failure_backoff: '上次调查失败后仍在退避期，请稍后再试。',
+  policy_minimum_interval: '两次调查之间尚未达到最短间隔，请稍后再试。',
+  policy_failure_limit: '调查已达到策略允许的连续失败次数。',
+  previous_projection_pending: '上一次调查的结果仍在写入 Incident，请稍后再试。',
+  fresh_alert_observation_required: '需要更新的触发告警观测才能发起下一次调查。',
+  investigation_suspended: '该 Incident 的调查已暂停，请查看事件信息中的原因。',
+  investigation_state_changed: '调查状态刚刚发生变化，请刷新后确认最新记录。',
+  human_request_not_found: '没有找到此人工请求，请刷新调查详情。',
+  human_request_session_mismatch: '该人工请求属于另一个 Session。',
+  human_request_not_pending: '该人工请求已处理或取消，请查看最新状态。',
+  human_request_answer_pending: '该人工请求已有回复等待处理。',
+  human_request_expired: '该人工请求已过期，无法提交回复。',
+  command_state_version_conflict: '调查版本已变化。请核对最新状态后重新提交回复。',
+  session_not_found: '没有找到这条记录，请核对 Session ID。',
+  session_terminal: '该调查已结束，无法提交回复。',
+  session_not_waiting_for_answer: '当前调查状态不接受回复，请刷新后核对。',
+  session_budget_exhausted: '该调查的恢复额度已用尽，无法通过回复恢复调查。',
+  session_command_limit: '该调查已达到人工命令数量上限。',
+  human_context_size_limit: '该调查的人工补充线索已达到总长度上限。',
+  invalid_event_cursor: '实时事件续接位置已失效，请重新连接以重读时间线。',
   incident_missing_archived_or_changed: '关联 Incident 不存在、已归档或身份已变化，操作被阻断。',
   knowledge_unavailable: '运维知识库暂不可用，请检查 MySQL 连接状态后重试。',
   knowledge_database_unavailable: '运维知识库数据库暂不可用，请检查 MySQL 连接状态后重试。',
@@ -66,6 +99,19 @@ const operationErrors: Record<string, string> = {
   invalid_source_name: '文档来源标识不能为空或超过长度限制。',
 };
 
+export function operationErrorMessage(code: unknown): string | undefined {
+  return typeof code === 'string' && Object.hasOwn(operationErrors, code)
+    ? operationErrors[code] : undefined;
+}
+
+export async function responseError(response: Response, fallback?: string): Promise<ApiError> {
+  let detail: unknown;
+  try { detail = (await response.json())?.detail; } catch { /* Use a safe HTTP fallback. */ }
+  const known = operationErrorMessage(detail);
+  return new ApiError(known || fallback || errorMessages[response.status]
+    || `API 请求失败（HTTP ${response.status}）。`, response.status, known ? detail as string : undefined);
+}
+
 async function requestJson<T>(path: string, signal: AbortSignal, token?: string, body?: unknown): Promise<T> {
   const controller = new AbortController();
   let timedOut = false;
@@ -73,6 +119,8 @@ async function requestJson<T>(path: string, signal: AbortSignal, token?: string,
   signal.addEventListener('abort', cancel, { once: true });
   if (signal.aborted) controller.abort();
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 10_000);
+  const investigationWrite = body !== undefined
+    && (path.startsWith('/api/incidents/') || path.startsWith('/api/sessions/'));
   try {
     const response = await fetch(`${apiBaseUrl()}${path}`, {
       method: body === undefined ? 'GET' : 'POST', credentials: 'omit', cache: 'no-store',
@@ -82,17 +130,15 @@ async function requestJson<T>(path: string, signal: AbortSignal, token?: string,
       signal: controller.signal,
     });
     if (!response.ok) {
-      let message: string | undefined;
-      // Only known codes become UI text; never echo a raw backend error/body.
-      try {
-        const failure = await response.json();
-        if (typeof failure?.detail === 'string' && Object.hasOwn(operationErrors, failure.detail)) message = operationErrors[failure.detail];
-      } catch { /* Use a safe HTTP fallback for non-JSON failures. */ }
-      throw new ApiError(message || (response.status === 422 && body !== undefined
-        ? '操作参数无效，请核对理由和当前提案后重试。'
-        : response.status >= 500 && body !== undefined
-          ? '操作响应异常，结果尚未确认。请刷新核查，不要重复执行。'
-          : errorMessages[response.status] || `API 请求失败（HTTP ${response.status}）。`), response.status);
+      let fallback: string | undefined;
+      if (body !== undefined && response.status === 422) {
+        fallback = investigationWrite ? '调查操作参数无效，请核对输入后重试。'
+          : '操作参数无效，请核对理由和当前提案后重试。';
+      } else if (body !== undefined && response.status >= 500) {
+        fallback = investigationWrite ? '操作结果尚未确认，可使用同一操作标识重试。'
+          : '操作响应异常，结果尚未确认。请刷新核查，不要重复执行。';
+      }
+      throw await responseError(response, fallback);
     }
     if (!response.headers.get('content-type')?.includes('application/json')) {
       throw new ApiError('API 返回了非 JSON 内容，请确认 API 地址和端口。');
@@ -113,8 +159,12 @@ async function requestJson<T>(path: string, signal: AbortSignal, token?: string,
   } catch (error) {
     if (signal.aborted) throw error;
     if (error instanceof ApiError) throw error;
-    if (timedOut) throw new ApiError(body === undefined ? '请求超过 10 秒，请稍后重试。'
-      : '请求超过 10 秒，操作结果尚未确认。请刷新核查，不要重复执行。');
+    if (timedOut) {
+      if (investigationWrite) throw new ApiError('请求超过 10 秒，结果尚未确认，可重试同一操作。');
+      throw new ApiError(body === undefined ? '请求超过 10 秒，请稍后重试。'
+        : '请求超过 10 秒，操作结果尚未确认。请刷新核查，不要重复执行。');
+    }
+    if (investigationWrite) throw new ApiError('连接中断，操作结果尚未确认，可重试同一操作。');
     throw new ApiError('无法连接本地 API。请确认 FastAPI 已启动，且前端使用 5173 端口。');
   } finally {
     clearTimeout(timer);

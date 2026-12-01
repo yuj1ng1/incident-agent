@@ -1,5 +1,7 @@
-"""Application service shared by local CLI, Monitor and future authenticated Web."""
+"""Application service shared by local CLI, Monitor and authenticated Web."""
+from contextlib import ExitStack, contextmanager
 from datetime import datetime, timedelta
+from hashlib import sha256
 import json
 from uuid import uuid4
 
@@ -8,8 +10,26 @@ from pydantic import ValidationError
 from config import ALERT_POLL_INTERVAL_SECONDS, RUNTIME_LIMITS
 from investigation.checkpoint import protect
 from investigation.result_trust import project_result_trust
-from investigation.models import HumanCommand, HumanInputArguments, HumanRequest, InvestigationSession, RuntimeLimits, SessionStatus as S
-from investigation.state import LostClaim, RuntimeErrorBase, RuntimeIntegrityError, StateVersionConflict, TERMINAL, budget_exhaustion, exhausted, transition
+from investigation.models import (
+    MAX_HUMAN_TEXT_LENGTH,
+    HumanCommand,
+    HumanInputArguments,
+    HumanRequest,
+    InvestigationSession,
+    RuntimeLimits,
+    SessionStatus as S,
+)
+from investigation.state import (
+    CommandInsertConflict,
+    LostClaim,
+    RuntimeErrorBase,
+    RuntimeIntegrityError,
+    StateVersionConflict,
+    TERMINAL,
+    budget_exhaustion,
+    exhausted,
+    transition,
+)
 from incident_store import RuntimeProjectionResult
 from reinvestigation import reinvestigation_reason, utc_timestamp
 from storage_lock import FileLockError
@@ -61,9 +81,14 @@ class InvestigationManager:
             reason = self._enqueue_reason(incident, latest, db, reinvestigate)
             if reason and self.store.metadata(db, "reinvestigation_refusal:" + incident.incident_id) == reason:
                 return latest
-        with self.store.transaction() as db:
+        with self._enqueue_transaction(incident.incident_id) as (db, incident, active):
+            if incident is None:
+                raise RuntimeErrorBase("incident_not_found")
             latest = self.store.latest_session(incident.incident_id, db)
-            reason = self._enqueue_reason(incident, latest, db, reinvestigate)
+            reason = (
+                self._enqueue_reason(incident, latest, db, reinvestigate)
+                if active else "incident_not_active"
+            )
             key = "reinvestigation_refusal:" + incident.incident_id
             if reason:
                 if self.store.metadata(db, key) != reason:
@@ -73,6 +98,82 @@ class InvestigationManager:
                 return latest
             self.store.metadata(db, key, None, write=True)
             return self._insert_session(incident, latest, db)
+
+    @contextmanager
+    def _enqueue_transaction(self, incident_id):
+        with ExitStack() as transactions:
+            shared = self.incident_store.engine is self.store.engine
+            db = transactions.enter_context(self.store.transaction()) if shared else None
+            incident, active = transactions.enter_context(
+                self.incident_store.lock_incident(incident_id, db=db)
+            )
+            # A separate Incident store keeps its row lock through the Runtime commit.
+            if db is None:
+                db = transactions.enter_context(self.store.transaction())
+            yield db, incident, active
+
+    def enqueue_manual(self, incident_id, *, actor, command_id):
+        """Admit one investigation on the existing Incident budget and journal it."""
+        payload = {"incident_id": incident_id}
+
+        def replay(command):
+            if (
+                command.command_type != "start" or command.actor != actor
+                or command.payload != payload
+            ):
+                raise RuntimeErrorBase("command_id_conflict")
+            return command.session_id
+
+        try:
+            with self._enqueue_transaction(incident_id) as (db, incident, active):
+                latest = self.store.latest_session(incident_id, db)
+                existing = self.store.command(db, command_id)
+                if existing is not None:
+                    return replay(existing)
+                if incident is None:
+                    raise RuntimeErrorBase("incident_not_found")
+                if not active or incident.status != "investigating" or incident.alert_state != "firing":
+                    raise RuntimeErrorBase("incident_not_active")
+                if latest and latest.status not in TERMINAL:
+                    raise RuntimeErrorBase("active_session_exists")
+                reason = self._enqueue_reason(incident, latest, db, requested=True)
+                if reason:
+                    raise RuntimeErrorBase(reason.split(":", 1)[0])
+                session = self._insert_session(incident, latest, db, actor=actor)
+                # An automatic enqueue or authorized reopen may have finished between
+                # admission and insertion. Recheck the predecessor under the unique
+                # active-session index before committing this budget decision.
+                previous = self.store.latest_session(
+                    incident_id, db, exclude_session_id=session.session_id,
+                )
+                if (previous and previous.session_id) != (latest and latest.session_id):
+                    raise RuntimeErrorBase("investigation_state_changed")
+                self.store.insert_command(db, HumanCommand(
+                    command_id=command_id,
+                    session_id=session.session_id,
+                    actor=actor,
+                    command_type="start",
+                    payload=payload,
+                    created_at=session.created_at,
+                    processed_at=session.created_at,
+                    processing_status="applied",
+                    result=session.session_id,
+                ))
+                self.store.event(
+                    db, session.session_id, "investigation_requested", actor,
+                    command_id=command_id,
+                )
+                return session.session_id
+        except CommandInsertConflict:
+            return replay(self.get_command(command_id))
+        except RuntimeIntegrityError as exc:
+            if str(exc) != "session_insert_conflict":
+                raise
+            with self.store.read() as db:
+                existing = self.store.command(db, command_id)
+            if existing is not None:
+                return replay(existing)
+            raise RuntimeErrorBase("active_session_exists") from None
 
     def _enqueue_reason(self, incident, latest, db, requested):
         if latest and not requested:
@@ -100,7 +201,9 @@ class InvestigationManager:
         age = (self.store.clock() - utc_timestamp(alert.observed_at)).total_seconds()
         return -5 <= age <= 2 * ALERT_POLL_INTERVAL_SECONDS
 
-    def _insert_session(self, incident, previous, db, command=None):
+    def _insert_session(
+        self, incident, previous, db, *, actor="monitor", reauthorize_budget=False,
+    ):
         now = self.store.clock()
         session = InvestigationSession(
             incident_id=incident.incident_id,
@@ -110,7 +213,7 @@ class InvestigationManager:
             priority=1 if incident.severity.lower() == "critical" else 0,
             created_at=now, updated_at=now, queued_at=now,
         )
-        if command:
+        if reauthorize_budget:
             session.budget_group_id = session.session_id
         self.store.insert(session, db)
         transition(session, S.QUEUED)
@@ -123,19 +226,23 @@ class InvestigationManager:
             self.limits.checkpoints_to_keep,
         )
         self.store.save(session, db)
-        self.store.event(db, session.session_id, "queued", command.actor if command else "monitor",
+        self.store.event(db, session.session_id, "queued", actor,
                          previous_session_id=previous.session_id if previous else None,
                          budget_group_id=session.budget_group_id)
         return session
 
-    def submit(self, command):
+    def submit(self, command, *, require_pending_answer=False):
         command = HumanCommand.model_validate(command)
-        if command.processing_status != "pending" or command.processed_at is not None:
+        kind = command.command_type
+        if require_pending_answer and kind != "answer":
+            raise RuntimeErrorBase("answer_command_required")
+        if (kind == "start" or command.processing_status != "pending"
+                or command.processed_at is not None):
             raise RuntimeErrorBase("new_command_must_be_pending")
         payload = command.payload
         if command.command_type in {"message", "answer"}:
             text = payload.get("text")
-            if not isinstance(text, str) or not text.strip() or len(text) > 4000:
+            if not isinstance(text, str) or not text.strip() or len(text) > MAX_HUMAN_TEXT_LENGTH:
                 raise RuntimeErrorBase("message_text_required_max_4000")
         if command.command_type == "reopen":
             reason = payload.get("reason")
@@ -148,35 +255,95 @@ class InvestigationManager:
         )
         if set(payload) != allowed:
             raise RuntimeErrorBase("invalid_command_payload")
+        if kind == "answer":
+            # Preserve exact replay semantics even when different inputs redact to
+            # the same text. The digest stays in the private command journal.
+            identity = command.command_id + "\0" + json.dumps(payload, sort_keys=True)
+            command.input_digest = sha256(identity.encode("utf-8")).hexdigest()
         command.payload = protect(payload)
-        with self.store.transaction() as db:
-            self.store.get(command.session_id, db, for_update=True)
-            old = self.store.command(db, command.command_id, for_update=True)
-            if old:
-                existing = old
-                fields = ("session_id", "actor", "command_type", "payload", "expected_version")
-                if any(getattr(existing, f) != getattr(command, f) for f in fields):
-                    raise RuntimeErrorBase("command_id_conflict")
-                return existing
-            count = self.store.command_count(db, command.session_id)
-            if count >= 100:
-                raise RuntimeErrorBase("session_command_limit")
-            if command.command_type in {"message", "answer"}:
-                if (
+
+        def replay(existing):
+            same_input = (
+                existing.input_digest == command.input_digest
+                if existing.input_digest is not None and command.input_digest is not None
+                else existing.payload == command.payload
+            )
+            fields = ("session_id", "actor", "command_type", "expected_version")
+            if not same_input or any(getattr(existing, f) != getattr(command, f) for f in fields):
+                raise RuntimeErrorBase("command_id_conflict")
+            return existing
+
+        try:
+            with self.store.transaction() as db:
+                if require_pending_answer:
+                    # An ID conflict has priority even if the new target is missing.
+                    old = self.store.command(db, command.command_id)
+                    if old is not None:
+                        return replay(old)
+                session = self.store.get(command.session_id, db, for_update=True)
+                old = self.store.command(db, command.command_id)
+                if old is not None:
+                    return replay(old)
+                if require_pending_answer:
+                    self._validate_answer_admission(db, session, command)
+                if self.store.command_count(db, command.session_id) >= 100:
+                    raise RuntimeErrorBase("session_command_limit")
+                if kind in {"message", "answer"} and (
                     self.store.command_text_bytes(db, command.session_id)
-                    + len(command.payload["text"].encode("utf-8"))
-                    > 64000
+                    + len(command.payload["text"].encode("utf-8")) > 64000
                 ):
                     raise RuntimeErrorBase("human_context_size_limit")
-            self.store.insert_command(db, command)
-            self.store.event(db, command.session_id, command.command_type + "_requested", command.actor,
-                             command_id=command.command_id)
+                self.store.insert_command(db, command)
+                self.store.event(
+                    db, command.session_id, kind + "_requested", command.actor,
+                    command_id=command.command_id,
+                )
+        except CommandInsertConflict:
+            return replay(self.get_command(command.command_id))
+        if require_pending_answer:
+            # The Runtime's normal recovery and safe points deliver this command.
+            return command
         # Persist first, then process non-running sessions. Running Worker delivers at safe points.
         self.process_commands(command.session_id)
         result = self.get_command(command.command_id)
         if result.command_type == "reopen" and result.processing_status == "applied":
             self.sync_incident(result.result)
         return result
+
+    @staticmethod
+    def _validate_command_state(session, command):
+        if command.expected_version is not None and command.expected_version != session.state_version:
+            raise RuntimeErrorBase("command_state_version_conflict")
+        if session.status in TERMINAL and command.command_type != "reopen":
+            raise RuntimeErrorBase("session_terminal")
+
+    def _validate_answer_state(self, session, request):
+        if request is not None and request.status == "expired":
+            raise RuntimeErrorBase("human_request_expired")
+        if request is None or request.status != "pending":
+            raise RuntimeErrorBase("human_request_not_pending")
+        if request.expires_at <= self.store.clock():
+            raise RuntimeErrorBase("human_request_expired")
+        if session.status not in {S.WAITING_HUMAN, S.PAUSED}:
+            raise RuntimeErrorBase("session_not_waiting_for_answer")
+
+    def _validate_answer_admission(self, db, session, command):
+        request_id = command.payload.get("request_id")
+        request = self.store.request(db, request_id)
+        if request is None:
+            raise RuntimeErrorBase("human_request_not_found")
+        if request.session_id != session.session_id:
+            raise RuntimeErrorBase("human_request_session_mismatch")
+        self._validate_command_state(session, command)
+        self._validate_answer_state(session, request)
+        if any(
+            pending.command_type == "answer"
+            and pending.payload.get("request_id") == request_id
+            for pending in self.store.commands(db, session.session_id, status="pending")
+        ):
+            raise RuntimeErrorBase("human_request_answer_pending")
+        if session.status == S.WAITING_HUMAN:
+            self._validate_resume_budget(session, self.store.load_checkpoint(session, db), db)
 
     def get_command(self, command_id):
         with self.store.read() as db:
@@ -245,10 +412,7 @@ class InvestigationManager:
             context_changed = False
             for command in rows:
                 try:
-                    if command.expected_version is not None and command.expected_version != session.state_version:
-                        raise RuntimeErrorBase("command_state_version_conflict")
-                    if session.status in TERMINAL and command.command_type != "reopen":
-                        raise RuntimeErrorBase("session_terminal")
+                    self._validate_command_state(session, command)
                     kind = command.command_type
                     if kind == "reopen":
                         command.result = self._reopen(session, command, verified.get(command.command_id), db).session_id
@@ -256,12 +420,7 @@ class InvestigationManager:
                         if kind == "answer":
                             request = next((r for r in self._requests(db, session_id)
                                             if r.request_id == command.payload["request_id"]), None)
-                            if request is None or request.status != "pending":
-                                raise RuntimeErrorBase("human_request_not_pending")
-                            if request.expires_at <= self.store.clock():
-                                raise RuntimeErrorBase("human_request_expired")
-                            if session.status not in {S.WAITING_HUMAN, S.PAUSED}:
-                                raise RuntimeErrorBase("session_not_waiting_for_answer")
+                            self._validate_answer_state(session, request)
                             if session.status == S.WAITING_HUMAN:
                                 self._resume(session, checkpoint, db)
                             request.status = "answered"
@@ -388,7 +547,9 @@ class InvestigationManager:
         incident = self.incident_store.get_incident(previous.incident_id, include_history=False)
         if incident is None or incident.status == "resolved" or incident.alert_state != "firing":
             raise RuntimeErrorBase("incident_not_active")
-        session = self._insert_session(incident, previous, db, command)
+        session = self._insert_session(
+            incident, previous, db, actor=command.actor, reauthorize_budget=True,
+        )
         checkpoint = self.store.load_checkpoint(session, db)
         checkpoint["reopen_alert"] = verified.model_dump(mode="json")
         self.store.checkpoint(session, checkpoint, db, self.limits.checkpoints_to_keep)
@@ -410,7 +571,7 @@ class InvestigationManager:
         self.store.metadata(db, "reinvestigation_refusal:" + incident.incident_id, None, write=True)
         return session
 
-    def _resume(self, session, checkpoint, db):
+    def _validate_resume_budget(self, session, checkpoint, db):
         saved_final = checkpoint.get("result", {}).get("success")
         usage = self.store.budget_usage(session, db)
         if (
@@ -420,6 +581,9 @@ class InvestigationManager:
             or (budget_exhaustion(usage, self.limits, self.store.clock()) and not saved_final)
         ):
             raise RuntimeErrorBase("session_budget_exhausted")
+
+    def _resume(self, session, checkpoint, db):
+        self._validate_resume_budget(session, checkpoint, db)
         session.resume_count += 1
         transition(session, S.QUEUED)
         session.queued_at = self.store.clock()
@@ -490,7 +654,7 @@ class InvestigationManager:
                 return
         with self.store.transaction() as db:
             now = self.store.clock()
-            session = self.store.get(session_id, db)
+            session = self.store.get(session_id, db, for_update=True)
             if session.status in TERMINAL:
                 return
             checkpoint = self.store.load_checkpoint(session, db)
