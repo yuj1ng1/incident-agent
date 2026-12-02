@@ -11,6 +11,7 @@ COPY clients clients
 COPY db db
 COPY investigation investigation
 COPY knowledge knowledge
+COPY mcp_server mcp_server
 COPY migrations migrations
 COPY model_client model_client
 COPY models models

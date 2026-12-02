@@ -1,4 +1,4 @@
-# Test environment: production pins plus pytest's dependency closure.
+# Test environment: production pins (including the stdio MCP client) plus pytest.
 -r requirements.lock.txt
 colorama==0.4.6; sys_platform == "win32"
 iniconfig==2.3.0

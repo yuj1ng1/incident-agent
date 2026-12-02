@@ -51,7 +51,7 @@ SERVICES = [
         "health": {
             "provider": "postgresql",
             "host": os.getenv("INCIDENT_AGENT_ORDER_DB_HOST", "127.0.0.1"),
-            "port": 5432,
+            "port": int(os.getenv("INCIDENT_AGENT_ORDER_DB_PORT", "5432")),
             "database": "orders",
             "user": "demo",
             "password_env": "ORDER_DB_PASSWORD",
