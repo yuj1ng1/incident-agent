@@ -6,6 +6,7 @@ import unittest
 
 import httpx2
 import openai
+from packaging.requirements import Requirement
 
 
 class DependencyTests(unittest.TestCase):
@@ -30,11 +31,12 @@ class DependencyTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         for manifest in ("requirements.lock.txt", "requirements-test.lock.txt"):
             for line in (root / manifest).read_text(encoding="utf-8").splitlines():
-                if "==" not in line or line.startswith("#"):
+                line = line.strip()
+                if not line or line.startswith(("#", "-r ")):
                     continue
-                pin = line.split(";", 1)[0].strip()
-                name, expected = pin.split("==")
-                if name == "colorama" and os.name != "nt":
+                requirement = Requirement(line)
+                if requirement.marker and not requirement.marker.evaluate():
                     continue
-                self.assertEqual(metadata.version(name), expected, name)
+                installed = metadata.version(requirement.name)
+                self.assertEqual(str(requirement.specifier), f"=={installed}", requirement.name)
         self.assertIsNone(util.find_spec("httpx"))
