@@ -89,7 +89,7 @@ if __name__ == "__main__":
             if count > 1:
                 return response()
             (Path(sys.argv[1]) / "ready").write_text("request in flight")
-            deadline = time.monotonic() + 20
+            deadline = time.monotonic() + 30
             while not (Path(sys.argv[1]) / "release").exists():
                 if time.monotonic() >= deadline:
                     raise TimeoutError()

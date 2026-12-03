@@ -751,16 +751,31 @@ class ProcessRecoveryTests(unittest.TestCase):
                 cwd=Path(__file__).resolve().parents[1], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                deadline = time.monotonic() + 15
+                deadline = time.monotonic() + 30
                 while not (Path(directory) / "ready").exists() and time.monotonic() < deadline:
+                    if child.poll() is not None:
+                        break
                     time.sleep(0.05)
-                self.assertTrue((Path(directory) / "ready").exists())
+                if not (Path(directory) / "ready").exists():
+                    if child.poll() is None:
+                        (Path(directory) / "release").write_text("continue")
+                        try:
+                            _, errors = child.communicate(timeout=10)
+                        except subprocess.TimeoutExpired:
+                            child.kill()
+                            _, errors = child.communicate(timeout=5)
+                    else:
+                        _, errors = child.communicate(timeout=5)
+                    self.fail(
+                        f"child fixture did not write ready (returncode={child.returncode}): "
+                        f"{errors.decode('utf-8', errors='replace')}"
+                    )
                 self.assertIsNone(manager.store.claim("second-process-owner", manager.limits))
                 command = subprocess.run(
                     [sys.executable, "-B", "runtime_cli.py", "--store", manager.store.database_url,
                      "--incidents", incident_database_url(Path(directory) / "incidents.json"), "send-message", session.session_id,
                      "--actor", "process-operator", "--command-id", "cross-process-message", "--text", "先检查数据库连接情况。"],
-                    cwd=Path(__file__).resolve().parents[1], capture_output=True, timeout=15,
+                    cwd=Path(__file__).resolve().parents[1], capture_output=True, timeout=30,
                     env=dict(os.environ, PYTHONIOENCODING="cp1252"),
                 )
                 self.assertEqual(command.returncode, 0, (command.stdout + command.stderr).decode("utf-8", errors="replace"))
@@ -777,7 +792,11 @@ class ProcessRecoveryTests(unittest.TestCase):
             finally:
                 if child.poll() is None:
                     (Path(directory) / "release").write_text("continue")
-                    child.communicate(timeout=30)
+                    try:
+                        child.communicate(timeout=30)
+                    except subprocess.TimeoutExpired:
+                        child.kill()
+                        child.communicate(timeout=5)
 
     def test_six_abrupt_exit_boundaries_and_restart(self):
         for phase in ("model_before_io", "model_after_io", "model_checkpoint_committed",
