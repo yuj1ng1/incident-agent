@@ -108,6 +108,7 @@ class Agent:
         max_output_tokens: int = 8192,
         reasoning: dict | None = None,
         allowed_tools=None,
+        model_name: str = MODEL_NAME,
     ):
         self.agent_prompt=agent_prompt
         self.tool_manager=ToolManager(allowed_tools=allowed_tools)
@@ -115,7 +116,7 @@ class Agent:
         self.max_tool_calls=MAX_TOOL_CALLS
         self.model_client=ModelClient(
             client=client,
-            model_name=MODEL_NAME,
+            model_name=model_name,
             max_output_tokens=max_output_tokens,
             input_token_counter=input_token_counter,
             reasoning=reasoning,

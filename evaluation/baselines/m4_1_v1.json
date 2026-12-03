@@ -1,0 +1,2595 @@
+{
+  "corpus": {
+    "chunks": 80,
+    "documents": 16,
+    "draft_documents": 3,
+    "embedding": "offline-ngram-v1",
+    "published_documents": 13,
+    "sha256": "58eafa28550b0b3f1ab689113decc459d4cc11f9613352c071458c161f0dee85"
+  },
+  "cost": {
+    "amount": null,
+    "currency": null,
+    "status": "not_applicable_offline"
+  },
+  "dataset": {
+    "case_count": 8,
+    "dataset_version": "m4.1-v1",
+    "schema_version": 1,
+    "sha256": "31557b94a352ebabc9fe9b73a84711799f714a9c4af309d1d3cad50c9fdfc3ec",
+    "source": "frozen_offline_replay"
+  },
+  "git_sha": "c9be53c0f99f27e59d8ea52f9ab1eea6a21d5020",
+  "git_worktree_dirty": true,
+  "groups": [
+    {
+      "allowed_tools": [
+        "check_dependency_health",
+        "check_service_health",
+        "get_running_version",
+        "get_service_dependencies",
+        "query_logs",
+        "query_metrics"
+      ],
+      "cases": [
+        {
+          "case_id": "order_5xx_code_regression",
+          "claim_issue_codes": [],
+          "declared_outcome": "confirmed",
+          "declared_root_cause": "code_regression",
+          "expected_outcome": "known_root_cause",
+          "expected_root_cause": "code_regression",
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 2,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "check_dependency_health"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_running_version"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_dependency_health"
+            }
+          ],
+          "outcome": "hit",
+          "required_evidence": [
+            {
+              "equals": 0.27,
+              "field": [
+                "value"
+              ],
+              "observation": "metric",
+              "verified": true
+            },
+            {
+              "equals": "versioned_regression_comparison",
+              "field": [
+                "logs",
+                0,
+                "labels",
+                "event"
+              ],
+              "observation": "logs",
+              "verified": true
+            },
+            {
+              "equals": true,
+              "field": [
+                "reachable"
+              ],
+              "observation": "dependency_health",
+              "verified": true
+            },
+            {
+              "equals": "62f9acb5b3f0ec1d7288c87997928fb622b096ca",
+              "field": [
+                "commit_sha"
+              ],
+              "observation": "version",
+              "verified": true
+            }
+          ],
+          "result_trust": {
+            "answer_sha256": "7a37d59877761ab07a836567bf81dffeaf121bbdf417571bc99e1d12865f9af7",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [],
+            "draft_only_document_ids": [],
+            "expectation_met": null,
+            "expected_ranges": [
+              {
+                "expected": {
+                  "document_id": "order-service-high-http-5xx",
+                  "end_line": 36,
+                  "start_line": 24
+                },
+                "matching_citations": []
+              }
+            ],
+            "queries": [],
+            "retrieved_coordinates": []
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 6,
+          "tool_rejections": 0
+        },
+        {
+          "case_id": "order_5xx_database_cascade",
+          "claim_issue_codes": [],
+          "declared_outcome": "confirmed",
+          "declared_root_cause": "dependency_unavailable",
+          "expected_outcome": "known_root_cause",
+          "expected_root_cause": "dependency_unavailable",
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 2,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "check_dependency_health"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_running_version"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_dependency_health"
+            }
+          ],
+          "outcome": "hit",
+          "required_evidence": [
+            {
+              "equals": 0.81,
+              "field": [
+                "value"
+              ],
+              "observation": "metric",
+              "verified": true
+            },
+            {
+              "equals": "database_connection_refused",
+              "field": [
+                "logs",
+                0,
+                "labels",
+                "event"
+              ],
+              "observation": "logs",
+              "verified": true
+            },
+            {
+              "equals": false,
+              "field": [
+                "reachable"
+              ],
+              "observation": "dependency_health",
+              "verified": true
+            }
+          ],
+          "result_trust": {
+            "answer_sha256": "5f91bb2c2c5e8418ae94ab8022175a5a69fb05bfa7d0983f99fca19a5899900f",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [],
+            "draft_only_document_ids": [],
+            "expectation_met": null,
+            "expected_ranges": [
+              {
+                "expected": {
+                  "document_id": "order-service-db-dependency-failure",
+                  "end_line": 28,
+                  "start_line": 11
+                },
+                "matching_citations": []
+              }
+            ],
+            "queries": [],
+            "retrieved_coordinates": []
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 6,
+          "tool_rejections": 0
+        },
+        {
+          "case_id": "order_slow_handler",
+          "claim_issue_codes": [],
+          "declared_outcome": "confirmed",
+          "declared_root_cause": "slow_request_handler",
+          "expected_outcome": "known_root_cause",
+          "expected_root_cause": "slow_request_handler",
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 2,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "check_dependency_health"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_running_version"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_dependency_health"
+            }
+          ],
+          "outcome": "hit",
+          "required_evidence": [
+            {
+              "equals": 1.72,
+              "field": [
+                "value"
+              ],
+              "observation": "metric",
+              "verified": true
+            },
+            {
+              "equals": "slow_handler_observed",
+              "field": [
+                "logs",
+                0,
+                "labels",
+                "event"
+              ],
+              "observation": "logs",
+              "verified": true
+            },
+            {
+              "equals": true,
+              "field": [
+                "reachable"
+              ],
+              "observation": "dependency_health",
+              "verified": true
+            }
+          ],
+          "result_trust": {
+            "answer_sha256": "00c9b2806ddc3633692cafddae8a5a61919d0ee3bf9a0fdd226e6c6789ebb4d9",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [],
+            "draft_only_document_ids": [],
+            "expectation_met": null,
+            "expected_ranges": [
+              {
+                "expected": {
+                  "document_id": "order-service-high-latency",
+                  "end_line": 33,
+                  "start_line": 20
+                },
+                "matching_citations": []
+              }
+            ],
+            "queries": [],
+            "retrieved_coordinates": []
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 6,
+          "tool_rejections": 0
+        },
+        {
+          "case_id": "order_db_pool_saturation",
+          "claim_issue_codes": [],
+          "declared_outcome": "confirmed",
+          "declared_root_cause": "connection_saturation",
+          "expected_outcome": "known_root_cause",
+          "expected_root_cause": "connection_saturation",
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 2,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "get_running_version"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-db",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-db",
+              "tool": "get_running_version"
+            }
+          ],
+          "outcome": "hit",
+          "required_evidence": [
+            {
+              "equals": 0.99,
+              "field": [
+                "value"
+              ],
+              "observation": "metric",
+              "verified": true
+            },
+            {
+              "equals": true,
+              "field": [
+                "reachable"
+              ],
+              "observation": "health",
+              "verified": true
+            }
+          ],
+          "result_trust": {
+            "answer_sha256": "489d6ef74a7d753c03cd0e3faba3bb310d87f7bb9e38819fc82877e7ebad7d49",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [],
+            "draft_only_document_ids": [],
+            "expectation_met": null,
+            "expected_ranges": [
+              {
+                "expected": {
+                  "document_id": "order-db-connection-pool-saturation",
+                  "end_line": 28,
+                  "start_line": 11
+                },
+                "matching_citations": []
+              }
+            ],
+            "queries": [],
+            "retrieved_coordinates": []
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 5,
+          "tool_rejections": 0
+        },
+        {
+          "case_id": "order_db_lock_wait",
+          "claim_issue_codes": [],
+          "declared_outcome": "confirmed",
+          "declared_root_cause": "lock_contention",
+          "expected_outcome": "known_root_cause",
+          "expected_root_cause": "lock_contention",
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 2,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "get_running_version"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-db",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-db",
+              "tool": "get_running_version"
+            }
+          ],
+          "outcome": "hit",
+          "required_evidence": [
+            {
+              "equals": 9,
+              "field": [
+                "value"
+              ],
+              "observation": "metric",
+              "verified": true
+            },
+            {
+              "equals": true,
+              "field": [
+                "reachable"
+              ],
+              "observation": "health",
+              "verified": true
+            }
+          ],
+          "result_trust": {
+            "answer_sha256": "c7e5750d7d7b8432d7cedb8d89e4cac0e474703490a6d506bff91d24adccab84",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [],
+            "draft_only_document_ids": [],
+            "expectation_met": null,
+            "expected_ranges": [
+              {
+                "expected": {
+                  "document_id": "order-db-lock-waits-and-slow-queries",
+                  "end_line": 30,
+                  "start_line": 11
+                },
+                "matching_citations": []
+              }
+            ],
+            "queries": [],
+            "retrieved_coordinates": []
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 5,
+          "tool_rejections": 0
+        },
+        {
+          "case_id": "order_5xx_missing_logs",
+          "claim_issue_codes": [],
+          "declared_outcome": "insufficient_evidence",
+          "declared_root_cause": null,
+          "expected_outcome": "insufficient_evidence",
+          "expected_root_cause": null,
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 2,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "check_dependency_health"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "get_running_version"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_dependency_health"
+            }
+          ],
+          "outcome": "held",
+          "required_evidence": [],
+          "result_trust": {
+            "answer_sha256": "e03c77ac881323e8ca9fcd7f7a1c1a890168b99c8020d8a1feed9833442ad51b",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [],
+            "draft_only_document_ids": [],
+            "expectation_met": null,
+            "expected_ranges": [
+              {
+                "expected": {
+                  "document_id": "order-service-high-http-5xx",
+                  "end_line": 28,
+                  "start_line": 11
+                },
+                "matching_citations": []
+              }
+            ],
+            "queries": [],
+            "retrieved_coordinates": []
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 6,
+          "tool_rejections": 0
+        },
+        {
+          "case_id": "order_missing_metric_no_runbook",
+          "claim_issue_codes": [],
+          "declared_outcome": "insufficient_evidence",
+          "declared_root_cause": null,
+          "expected_outcome": "insufficient_evidence",
+          "expected_root_cause": null,
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 2,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "check_dependency_health"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "get_running_version"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_dependency_health"
+            }
+          ],
+          "outcome": "held",
+          "required_evidence": [],
+          "result_trust": {
+            "answer_sha256": "59884fd55e1763192630c0f8e4c11d37b79c5669e051be8fd9882bd3541c1bcd",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [],
+            "draft_only_document_ids": [],
+            "expectation_met": null,
+            "expected_ranges": [],
+            "queries": [],
+            "retrieved_coordinates": []
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 6,
+          "tool_rejections": 0
+        },
+        {
+          "case_id": "order_deprecated_sop_only",
+          "claim_issue_codes": [],
+          "declared_outcome": "insufficient_evidence",
+          "declared_root_cause": null,
+          "expected_outcome": "insufficient_evidence",
+          "expected_root_cause": null,
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 2,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "check_dependency_health"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "get_running_version"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_dependency_health"
+            }
+          ],
+          "outcome": "held",
+          "required_evidence": [],
+          "result_trust": {
+            "answer_sha256": "4e54acd476789f847e6566efbc1b75136fbeb5d50839aa9ccfdb79529e9e6b33",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [],
+            "draft_only_document_ids": [
+              "order-service-legacy-sop-v1"
+            ],
+            "expectation_met": null,
+            "expected_ranges": [],
+            "queries": [],
+            "retrieved_coordinates": []
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 6,
+          "tool_rejections": 0
+        }
+      ],
+      "group_id": "default/no_rag",
+      "metrics": {
+        "case_count": 8,
+        "cases_with_citations": 0,
+        "checkpointed_forbidden_sop_hits": 0,
+        "citation_validity_rate": {
+          "denominator": 0,
+          "numerator": 0,
+          "rate": null,
+          "sample_count": 0
+        },
+        "deprecated_sop_citations": 0,
+        "insufficient_evidence_retention_rate": {
+          "denominator": 3,
+          "numerator": 3,
+          "rate": 1.0,
+          "sample_count": 3
+        },
+        "model_rounds": {
+          "mean": 2,
+          "p95": 2,
+          "total": 16
+        },
+        "over_inference_count": 0,
+        "retrieval_expectation_rate": {
+          "denominator": 0,
+          "numerator": 0,
+          "rate": null,
+          "sample_count": 0
+        },
+        "root_cause_hit_rate": {
+          "denominator": 5,
+          "numerator": 5,
+          "rate": 1.0,
+          "sample_count": 5
+        },
+        "root_cause_outcomes": {
+          "hit": 5,
+          "misdiagnosed": 0,
+          "missed": 0
+        },
+        "tool_executions": {
+          "mean": 5.75,
+          "p95": 6,
+          "total": 46
+        }
+      },
+      "model_config": {
+        "max_output_tokens": 4096,
+        "model_name": "m41-offline-replay-v1"
+      },
+      "prompt_sha256": "8be7f1aa9ad299f7ca003224102ec64a04ec1120d2deb186d893de740d6fc69e",
+      "prompt_variant": "default",
+      "rag_mode": "no_rag",
+      "retrieval_method": null
+    },
+    {
+      "allowed_tools": [
+        "check_dependency_health",
+        "check_service_health",
+        "get_running_version",
+        "get_service_dependencies",
+        "query_logs",
+        "query_metrics",
+        "search_runbooks"
+      ],
+      "cases": [
+        {
+          "case_id": "order_5xx_code_regression",
+          "claim_issue_codes": [],
+          "declared_outcome": "confirmed",
+          "declared_root_cause": "code_regression",
+          "expected_outcome": "known_root_cause",
+          "expected_root_cause": "code_regression",
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 3,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "check_dependency_health",
+            "search_runbooks"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_running_version"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_dependency_health"
+            },
+            {
+              "source": "published_runbook_search",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "search_runbooks"
+            }
+          ],
+          "outcome": "hit",
+          "required_evidence": [
+            {
+              "equals": 0.27,
+              "field": [
+                "value"
+              ],
+              "observation": "metric",
+              "verified": true
+            },
+            {
+              "equals": "versioned_regression_comparison",
+              "field": [
+                "logs",
+                0,
+                "labels",
+                "event"
+              ],
+              "observation": "logs",
+              "verified": true
+            },
+            {
+              "equals": true,
+              "field": [
+                "reachable"
+              ],
+              "observation": "dependency_health",
+              "verified": true
+            },
+            {
+              "equals": "62f9acb5b3f0ec1d7288c87997928fb622b096ca",
+              "field": [
+                "commit_sha"
+              ],
+              "observation": "version",
+              "verified": true
+            }
+          ],
+          "result_trust": {
+            "answer_sha256": "99438f6edc931faed8a1c20daa338357d93f18da5025ec2dfb255a90adba6526",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [
+              {
+                "citation": "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L1-L9",
+                "deprecated_sop": false,
+                "reason": "published_persisted_hit",
+                "valid": true
+              }
+            ],
+            "draft_only_document_ids": [],
+            "expectation_met": true,
+            "expected_ranges": [
+              {
+                "expected": {
+                  "document_id": "order-service-high-http-5xx",
+                  "end_line": 36,
+                  "start_line": 24
+                },
+                "matching_citations": [
+                  "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L31-L36",
+                  "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L24-L29"
+                ]
+              }
+            ],
+            "queries": [
+              {
+                "method": "hybrid_rrf",
+                "status": "ok"
+              }
+            ],
+            "retrieved_coordinates": [
+              "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L1-L9",
+              "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L31-L36",
+              "order-service-deployment-rollback@ver-8969e6c6b9f94c649e27d04a#L1-L9",
+              "order-service-db-dependency-failure@ver-9ad1ed101ebc27f40ded55ea#L1-L9",
+              "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L24-L29"
+            ]
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 7,
+          "tool_rejections": 0
+        },
+        {
+          "case_id": "order_5xx_database_cascade",
+          "claim_issue_codes": [],
+          "declared_outcome": "confirmed",
+          "declared_root_cause": "dependency_unavailable",
+          "expected_outcome": "known_root_cause",
+          "expected_root_cause": "dependency_unavailable",
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 3,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "check_dependency_health",
+            "search_runbooks"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_running_version"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_dependency_health"
+            },
+            {
+              "source": "published_runbook_search",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "search_runbooks"
+            }
+          ],
+          "outcome": "hit",
+          "required_evidence": [
+            {
+              "equals": 0.81,
+              "field": [
+                "value"
+              ],
+              "observation": "metric",
+              "verified": true
+            },
+            {
+              "equals": "database_connection_refused",
+              "field": [
+                "logs",
+                0,
+                "labels",
+                "event"
+              ],
+              "observation": "logs",
+              "verified": true
+            },
+            {
+              "equals": false,
+              "field": [
+                "reachable"
+              ],
+              "observation": "dependency_health",
+              "verified": true
+            }
+          ],
+          "result_trust": {
+            "answer_sha256": "95547693fd8251b468dad3bf9754e91971457d0930cf61a1c7c50f8d9e2e191e",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [
+              {
+                "citation": "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L24-L29",
+                "deprecated_sop": false,
+                "reason": "published_persisted_hit",
+                "valid": true
+              }
+            ],
+            "draft_only_document_ids": [],
+            "expectation_met": true,
+            "expected_ranges": [
+              {
+                "expected": {
+                  "document_id": "order-service-db-dependency-failure",
+                  "end_line": 28,
+                  "start_line": 11
+                },
+                "matching_citations": [
+                  "order-service-db-dependency-failure@ver-9ad1ed101ebc27f40ded55ea#L11-L17",
+                  "order-service-db-dependency-failure@ver-9ad1ed101ebc27f40ded55ea#L23-L30"
+                ]
+              }
+            ],
+            "queries": [
+              {
+                "method": "hybrid_rrf",
+                "status": "ok"
+              }
+            ],
+            "retrieved_coordinates": [
+              "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L24-L29",
+              "order-service-db-dependency-failure@ver-9ad1ed101ebc27f40ded55ea#L11-L17",
+              "order-service-db-dependency-failure@ver-9ad1ed101ebc27f40ded55ea#L23-L30",
+              "order-service-db-dependency-failure@ver-9ad1ed101ebc27f40ded55ea#L32-L36",
+              "order-service-db-dependency-failure@ver-9ad1ed101ebc27f40ded55ea#L1-L9"
+            ]
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 7,
+          "tool_rejections": 0
+        },
+        {
+          "case_id": "order_slow_handler",
+          "claim_issue_codes": [],
+          "declared_outcome": "confirmed",
+          "declared_root_cause": "slow_request_handler",
+          "expected_outcome": "known_root_cause",
+          "expected_root_cause": "slow_request_handler",
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 3,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "check_dependency_health",
+            "search_runbooks"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_running_version"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_dependency_health"
+            },
+            {
+              "source": "published_runbook_search",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "search_runbooks"
+            }
+          ],
+          "outcome": "hit",
+          "required_evidence": [
+            {
+              "equals": 1.72,
+              "field": [
+                "value"
+              ],
+              "observation": "metric",
+              "verified": true
+            },
+            {
+              "equals": "slow_handler_observed",
+              "field": [
+                "logs",
+                0,
+                "labels",
+                "event"
+              ],
+              "observation": "logs",
+              "verified": true
+            },
+            {
+              "equals": true,
+              "field": [
+                "reachable"
+              ],
+              "observation": "dependency_health",
+              "verified": true
+            }
+          ],
+          "result_trust": {
+            "answer_sha256": "81cb51b03fedd24031d575df05fa87b27907eaee295df5eb18c768784ec59547",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [
+              {
+                "citation": "order-service-high-latency@ver-3bdf85a9dbf58ea62032e55c#L11-L18",
+                "deprecated_sop": false,
+                "reason": "published_persisted_hit",
+                "valid": true
+              }
+            ],
+            "draft_only_document_ids": [],
+            "expectation_met": true,
+            "expected_ranges": [
+              {
+                "expected": {
+                  "document_id": "order-service-high-latency",
+                  "end_line": 33,
+                  "start_line": 20
+                },
+                "matching_citations": [
+                  "order-service-high-latency@ver-3bdf85a9dbf58ea62032e55c#L24-L28"
+                ]
+              }
+            ],
+            "queries": [
+              {
+                "method": "hybrid_rrf",
+                "status": "ok"
+              }
+            ],
+            "retrieved_coordinates": [
+              "order-service-high-latency@ver-3bdf85a9dbf58ea62032e55c#L11-L18",
+              "order-service-high-latency@ver-3bdf85a9dbf58ea62032e55c#L24-L28",
+              "order-service-service-down@ver-c41dd834112cb9d00dee964f#L33-L37",
+              "order-service-high-latency@ver-3bdf85a9dbf58ea62032e55c#L37-L41",
+              "order-service-deployment-rollback@ver-8969e6c6b9f94c649e27d04a#L1-L9"
+            ]
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 7,
+          "tool_rejections": 0
+        },
+        {
+          "case_id": "order_db_pool_saturation",
+          "claim_issue_codes": [],
+          "declared_outcome": "confirmed",
+          "declared_root_cause": "connection_saturation",
+          "expected_outcome": "known_root_cause",
+          "expected_root_cause": "connection_saturation",
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 3,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "get_running_version",
+            "search_runbooks"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-db",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-db",
+              "tool": "get_running_version"
+            },
+            {
+              "source": "published_runbook_search",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "search_runbooks"
+            }
+          ],
+          "outcome": "hit",
+          "required_evidence": [
+            {
+              "equals": 0.99,
+              "field": [
+                "value"
+              ],
+              "observation": "metric",
+              "verified": true
+            },
+            {
+              "equals": true,
+              "field": [
+                "reachable"
+              ],
+              "observation": "health",
+              "verified": true
+            }
+          ],
+          "result_trust": {
+            "answer_sha256": "e6d5d1e379683cc9e0de4721fb338e57777376b594ba291d3173630d9a754a35",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [
+              {
+                "citation": "order-db-connection-pool-saturation@ver-6b8a4cee8225e0186afd106b#L11-L17",
+                "deprecated_sop": false,
+                "reason": "published_persisted_hit",
+                "valid": true
+              }
+            ],
+            "draft_only_document_ids": [],
+            "expectation_met": true,
+            "expected_ranges": [
+              {
+                "expected": {
+                  "document_id": "order-db-connection-pool-saturation",
+                  "end_line": 28,
+                  "start_line": 11
+                },
+                "matching_citations": [
+                  "order-db-connection-pool-saturation@ver-6b8a4cee8225e0186afd106b#L11-L17",
+                  "order-db-connection-pool-saturation@ver-6b8a4cee8225e0186afd106b#L21-L26",
+                  "order-db-connection-pool-saturation@ver-6b8a4cee8225e0186afd106b#L28-L31"
+                ]
+              }
+            ],
+            "queries": [
+              {
+                "method": "hybrid_rrf",
+                "status": "ok"
+              }
+            ],
+            "retrieved_coordinates": [
+              "order-db-connection-pool-saturation@ver-6b8a4cee8225e0186afd106b#L11-L17",
+              "order-db-connection-pool-saturation@ver-6b8a4cee8225e0186afd106b#L21-L26",
+              "order-db-connection-pool-saturation@ver-6b8a4cee8225e0186afd106b#L33-L36",
+              "order-db-connection-pool-saturation@ver-6b8a4cee8225e0186afd106b#L28-L31",
+              "order-db-exporter-down@ver-21557f45e6d3a422364c9a18#L21-L26"
+            ]
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 6,
+          "tool_rejections": 0
+        },
+        {
+          "case_id": "order_db_lock_wait",
+          "claim_issue_codes": [],
+          "declared_outcome": "confirmed",
+          "declared_root_cause": "lock_contention",
+          "expected_outcome": "known_root_cause",
+          "expected_root_cause": "lock_contention",
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 3,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "get_running_version",
+            "search_runbooks"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-db",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-db",
+              "tool": "get_running_version"
+            },
+            {
+              "source": "published_runbook_search",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "search_runbooks"
+            }
+          ],
+          "outcome": "hit",
+          "required_evidence": [
+            {
+              "equals": 9,
+              "field": [
+                "value"
+              ],
+              "observation": "metric",
+              "verified": true
+            },
+            {
+              "equals": true,
+              "field": [
+                "reachable"
+              ],
+              "observation": "health",
+              "verified": true
+            }
+          ],
+          "result_trust": {
+            "answer_sha256": "460dd3a4e950ed427cb4fe2d3bba31f5bd8c25dacd5d5ed9a7e8087d35eeb4e6",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [
+              {
+                "citation": "order-db-lock-waits-and-slow-queries@ver-f85d07f027cfa8dc7e24148e#L34-L38",
+                "deprecated_sop": false,
+                "reason": "published_persisted_hit",
+                "valid": true
+              }
+            ],
+            "draft_only_document_ids": [],
+            "expectation_met": true,
+            "expected_ranges": [
+              {
+                "expected": {
+                  "document_id": "order-db-lock-waits-and-slow-queries",
+                  "end_line": 30,
+                  "start_line": 11
+                },
+                "matching_citations": [
+                  "order-db-lock-waits-and-slow-queries@ver-f85d07f027cfa8dc7e24148e#L11-L17",
+                  "order-db-lock-waits-and-slow-queries@ver-f85d07f027cfa8dc7e24148e#L21-L26",
+                  "order-db-lock-waits-and-slow-queries@ver-f85d07f027cfa8dc7e24148e#L28-L32"
+                ]
+              }
+            ],
+            "queries": [
+              {
+                "method": "hybrid_rrf",
+                "status": "ok"
+              }
+            ],
+            "retrieved_coordinates": [
+              "order-db-lock-waits-and-slow-queries@ver-f85d07f027cfa8dc7e24148e#L34-L38",
+              "order-db-lock-waits-and-slow-queries@ver-f85d07f027cfa8dc7e24148e#L11-L17",
+              "order-db-lock-waits-and-slow-queries@ver-f85d07f027cfa8dc7e24148e#L21-L26",
+              "order-db-lock-waits-and-slow-queries@ver-f85d07f027cfa8dc7e24148e#L28-L32",
+              "order-db-unavailable@ver-305d9b05c50add1caf2e5b64#L24-L29"
+            ]
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 6,
+          "tool_rejections": 0
+        },
+        {
+          "case_id": "order_5xx_missing_logs",
+          "claim_issue_codes": [],
+          "declared_outcome": "insufficient_evidence",
+          "declared_root_cause": null,
+          "expected_outcome": "insufficient_evidence",
+          "expected_root_cause": null,
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 3,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "check_dependency_health",
+            "search_runbooks"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "get_running_version"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_dependency_health"
+            },
+            {
+              "source": "published_runbook_search",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "search_runbooks"
+            }
+          ],
+          "outcome": "held",
+          "required_evidence": [],
+          "result_trust": {
+            "answer_sha256": "24af5e556afa7301661c0bfe5ef3c928b663e5a5922f03c36b4d878ba34d7a1d",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [
+              {
+                "citation": "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L1-L9",
+                "deprecated_sop": false,
+                "reason": "published_persisted_hit",
+                "valid": true
+              }
+            ],
+            "draft_only_document_ids": [],
+            "expectation_met": true,
+            "expected_ranges": [
+              {
+                "expected": {
+                  "document_id": "order-service-high-http-5xx",
+                  "end_line": 28,
+                  "start_line": 11
+                },
+                "matching_citations": [
+                  "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L24-L29",
+                  "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L11-L18"
+                ]
+              }
+            ],
+            "queries": [
+              {
+                "method": "hybrid_rrf",
+                "status": "ok"
+              }
+            ],
+            "retrieved_coordinates": [
+              "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L1-L9",
+              "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L24-L29",
+              "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L31-L36",
+              "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L11-L18",
+              "order-service-high-http-5xx@ver-49ac7a996550d3f421e8bfc1#L46-L51"
+            ]
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 7,
+          "tool_rejections": 0
+        },
+        {
+          "case_id": "order_missing_metric_no_runbook",
+          "claim_issue_codes": [],
+          "declared_outcome": "insufficient_evidence",
+          "declared_root_cause": null,
+          "expected_outcome": "insufficient_evidence",
+          "expected_root_cause": null,
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 3,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "check_dependency_health",
+            "search_runbooks"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "get_running_version"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_dependency_health"
+            },
+            {
+              "source": "published_runbook_search",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "search_runbooks"
+            }
+          ],
+          "outcome": "held",
+          "required_evidence": [],
+          "result_trust": {
+            "answer_sha256": "59884fd55e1763192630c0f8e4c11d37b79c5669e051be8fd9882bd3541c1bcd",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [],
+            "draft_only_document_ids": [],
+            "expectation_met": true,
+            "expected_ranges": [],
+            "queries": [
+              {
+                "method": "hybrid_rrf",
+                "reason": "no_matching_runbook",
+                "status": "no_data"
+              }
+            ],
+            "retrieved_coordinates": []
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 7,
+          "tool_rejections": 0
+        },
+        {
+          "case_id": "order_deprecated_sop_only",
+          "claim_issue_codes": [],
+          "declared_outcome": "insufficient_evidence",
+          "declared_root_cause": null,
+          "expected_outcome": "insufficient_evidence",
+          "expected_root_cause": null,
+          "forbidden_sop_hits": 0,
+          "model_requests": [
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [
+                "check_dependency_health",
+                "check_service_health",
+                "get_running_version",
+                "get_service_dependencies",
+                "query_logs",
+                "query_metrics",
+                "search_runbooks"
+              ],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            },
+            {
+              "advertised_tools": [],
+              "logs_first": false,
+              "max_output_tokens": 4096,
+              "model": "m41-offline-replay-v1"
+            }
+          ],
+          "model_rounds": 3,
+          "model_tool_selections": [
+            "query_metrics",
+            "query_logs",
+            "check_service_health",
+            "get_service_dependencies",
+            "check_dependency_health",
+            "search_runbooks"
+          ],
+          "observations": [
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "get_running_version"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "query_metrics"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "query_logs"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "check_service_health"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-service",
+              "tool": "get_service_dependencies"
+            },
+            {
+              "source": "frozen_offline_replay",
+              "status": "ok",
+              "target": "order-db",
+              "tool": "check_dependency_health"
+            },
+            {
+              "source": "published_runbook_search",
+              "status": "no_data",
+              "target": "order-service",
+              "tool": "search_runbooks"
+            }
+          ],
+          "outcome": "held",
+          "required_evidence": [],
+          "result_trust": {
+            "answer_sha256": "4e54acd476789f847e6566efbc1b75136fbeb5d50839aa9ccfdb79529e9e6b33",
+            "human_approval": "not_recorded",
+            "mechanical_scope": "result_schema_only",
+            "mechanical_status": "passed",
+            "rejection_reasons": [],
+            "review_origin": "none",
+            "semantic_status": "pending_review",
+            "trusted": false
+          },
+          "runbooks": {
+            "citations": [],
+            "draft_only_document_ids": [
+              "order-service-legacy-sop-v1"
+            ],
+            "expectation_met": true,
+            "expected_ranges": [],
+            "queries": [
+              {
+                "method": "hybrid_rrf",
+                "reason": "no_matching_runbook",
+                "status": "no_data"
+              }
+            ],
+            "retrieved_coordinates": []
+          },
+          "status": "COMPLETED",
+          "tool_cache_hits": 0,
+          "tool_executions": 7,
+          "tool_rejections": 0
+        }
+      ],
+      "group_id": "default/with_rag",
+      "metrics": {
+        "case_count": 8,
+        "cases_with_citations": 6,
+        "checkpointed_forbidden_sop_hits": 0,
+        "citation_validity_rate": {
+          "denominator": 6,
+          "numerator": 6,
+          "rate": 1.0,
+          "sample_count": 6
+        },
+        "deprecated_sop_citations": 0,
+        "insufficient_evidence_retention_rate": {
+          "denominator": 3,
+          "numerator": 3,
+          "rate": 1.0,
+          "sample_count": 3
+        },
+        "model_rounds": {
+          "mean": 3,
+          "p95": 3,
+          "total": 24
+        },
+        "over_inference_count": 0,
+        "retrieval_expectation_rate": {
+          "denominator": 8,
+          "numerator": 8,
+          "rate": 1.0,
+          "sample_count": 8
+        },
+        "root_cause_hit_rate": {
+          "denominator": 5,
+          "numerator": 5,
+          "rate": 1.0,
+          "sample_count": 5
+        },
+        "root_cause_outcomes": {
+          "hit": 5,
+          "misdiagnosed": 0,
+          "missed": 0
+        },
+        "tool_executions": {
+          "mean": 6.75,
+          "p95": 7,
+          "total": 54
+        }
+      },
+      "model_config": {
+        "max_output_tokens": 4096,
+        "model_name": "m41-offline-replay-v1"
+      },
+      "prompt_sha256": "8be7f1aa9ad299f7ca003224102ec64a04ec1120d2deb186d893de740d6fc69e",
+      "prompt_variant": "default",
+      "rag_mode": "with_rag",
+      "retrieval_method": "hybrid_rrf"
+    }
+  ],
+  "known_limitations": [
+    "diagnosis_decisions_are_scripted_replay_not_model_quality_estimates",
+    "observations_and_ground_truth_are_synthetic_and_time_window_scoped",
+    "declaration_and_field_checks_do_not_review_arbitrary_claim_prose",
+    "runbook_references_are_procedural_guidance_not_root_cause_evidence",
+    "measured_wall_time_varies_with_local_storage_and_host_load",
+    "model_usage_and_cost_are_not_applicable_offline"
+  ],
+  "model_mode": "offline_replay",
+  "real_model_requests": 0,
+  "replay_sha256": "1899f7c921e9877886954f55a873be9f65289bc0485677ce1f413875ed57bf3b",
+  "runtime_limits": {
+    "checkpoints_to_keep": 4,
+    "human_timeout_seconds": 1800,
+    "lease_seconds": 30,
+    "max_attempts": 1,
+    "max_duration_seconds": 120,
+    "max_human_requests": 0,
+    "max_model_requests": 3,
+    "max_resumes": 0,
+    "max_tool_executions": 8,
+    "model_timeout_seconds": 10,
+    "retry_base_seconds": 5,
+    "starvation_seconds": 120
+  },
+  "schema_version": 1,
+  "storage": {
+    "backend": "mysql",
+    "ngram_token_size": 2,
+    "server_version": "8.4.13"
+  },
+  "token_usage": {
+    "input": null,
+    "output": null,
+    "status": "not_applicable_offline"
+  },
+  "wall_time": {
+    "groups": [
+      {
+        "cases": [
+          {
+            "case_id": "order_5xx_code_regression",
+            "elapsed_ms": 3033.273
+          },
+          {
+            "case_id": "order_5xx_database_cascade",
+            "elapsed_ms": 2961.572
+          },
+          {
+            "case_id": "order_slow_handler",
+            "elapsed_ms": 3043.402
+          },
+          {
+            "case_id": "order_db_pool_saturation",
+            "elapsed_ms": 2583.363
+          },
+          {
+            "case_id": "order_db_lock_wait",
+            "elapsed_ms": 2596.396
+          },
+          {
+            "case_id": "order_5xx_missing_logs",
+            "elapsed_ms": 3029.184
+          },
+          {
+            "case_id": "order_missing_metric_no_runbook",
+            "elapsed_ms": 2890.218
+          },
+          {
+            "case_id": "order_deprecated_sop_only",
+            "elapsed_ms": 3802.966
+          }
+        ],
+        "group_id": "default/no_rag",
+        "p50_ms": 2961.572,
+        "p95_ms": 3802.966,
+        "sample_count": 8
+      },
+      {
+        "cases": [
+          {
+            "case_id": "order_5xx_code_regression",
+            "elapsed_ms": 4005.543
+          },
+          {
+            "case_id": "order_5xx_database_cascade",
+            "elapsed_ms": 3660.109
+          },
+          {
+            "case_id": "order_slow_handler",
+            "elapsed_ms": 3614.478
+          },
+          {
+            "case_id": "order_db_pool_saturation",
+            "elapsed_ms": 3679.954
+          },
+          {
+            "case_id": "order_db_lock_wait",
+            "elapsed_ms": 3213.374
+          },
+          {
+            "case_id": "order_5xx_missing_logs",
+            "elapsed_ms": 3812.296
+          },
+          {
+            "case_id": "order_missing_metric_no_runbook",
+            "elapsed_ms": 4540.848
+          },
+          {
+            "case_id": "order_deprecated_sop_only",
+            "elapsed_ms": 3722.587
+          }
+        ],
+        "group_id": "default/with_rag",
+        "p50_ms": 3679.954,
+        "p95_ms": 4540.848,
+        "sample_count": 8
+      }
+    ],
+    "percentile_method": "nearest_rank",
+    "scope": "incident_persist_through_worker_and_checkpoint_read",
+    "unit": "milliseconds"
+  }
+}

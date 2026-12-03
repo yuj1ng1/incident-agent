@@ -1,0 +1,1278 @@
+{
+  "schema_version": 1,
+  "dataset_version": "m4.1-v1",
+  "source": "frozen_offline_replay",
+  "source_notes": "本套 AlertEvent、工具输出、版本和真值为合成冻结夹具。案例设计借鉴 D1/P6.4 的版本及工具回放、P6.5 S1/S2 的无日志、no_data 与猜测根因样例，检索标注基于仓库的 16 份 Runbook。未使用生产观测或历史运行证据。",
+  "frozen_sha256": "31557b94a352ebabc9fe9b73a84711799f714a9c4af309d1d3cad50c9fdfc3ec",
+  "runtime_limits": {
+    "max_attempts": 1,
+    "max_model_requests": 3,
+    "max_tool_executions": 8,
+    "max_resumes": 0,
+    "max_duration_seconds": 120,
+    "lease_seconds": 30,
+    "model_timeout_seconds": 10,
+    "retry_base_seconds": 5,
+    "max_human_requests": 0,
+    "human_timeout_seconds": 1800,
+    "starvation_seconds": 120,
+    "checkpoints_to_keep": 4
+  },
+  "base_tools": [
+    "query_metrics",
+    "query_logs",
+    "check_service_health",
+    "get_service_dependencies",
+    "check_dependency_health",
+    "get_running_version"
+  ],
+  "cases": [
+    {
+      "case_id": "order_5xx_code_regression",
+      "scenario": "订单应用高 5xx，合成对照中同一请求旧版本成功、新版本在数据库查询后异常",
+      "alert": {
+        "service": "order-service",
+        "severity": "critical",
+        "alertname": "HighHttp5xxRate",
+        "signal_type": "numeric",
+        "source": "prometheus",
+        "state": "firing",
+        "metric": "http_5xx_rate",
+        "value": 0.27,
+        "threshold": 0.2,
+        "unit": "ratio",
+        "direction": "higher_is_worse",
+        "labels": {
+          "service": "order-service"
+        },
+        "annotations": {
+          "summary": "订单应用高 5xx，合成对照中同一请求旧版本成功、新版本在数据库查询后异常"
+        },
+        "starts_at": "2026-11-11T02:02:00Z",
+        "observed_at": "2026-11-11T02:04:00Z",
+        "window": "1m"
+      },
+      "window": {
+        "start": "2026-11-11T02:00:00Z",
+        "end": "2026-11-11T02:05:00Z"
+      },
+      "dependencies": [
+        "order-db"
+      ],
+      "observations": [
+        {
+          "id": "metric",
+          "tool": "query_metrics",
+          "arguments": {
+            "service": "order-service",
+            "metric": "http_5xx_rate"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "metric": "http_5xx_rate",
+            "evaluated_at": "2026-11-11T02:04:00Z",
+            "value": 0.27
+          }
+        },
+        {
+          "id": "logs",
+          "tool": "query_logs",
+          "arguments": {
+            "service": "order-service",
+            "start": "2026-11-11T02:00:00Z",
+            "end": "2026-11-11T02:05:00Z"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "query_range": {
+              "start": "2026-11-11T02:00:00Z",
+              "end": "2026-11-11T02:05:00Z"
+            },
+            "log_count": 1,
+            "logs": [
+              {
+                "timestamp": "1794362640000000000",
+                "timestamp_utc": "2026-11-11T02:04:00Z",
+                "line": "baseline_fixture revision=previous outcome=200; candidate revision=current outcome=500 after db_query_success error=ERR_CODE_REGRESSION",
+                "labels": {
+                  "service": "order-service",
+                  "event": "versioned_regression_comparison"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "health",
+          "tool": "check_service_health",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "reachable": true
+          }
+        },
+        {
+          "id": "dependencies",
+          "tool": "get_service_dependencies",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "dependencies": [
+              {
+                "name": "order-db",
+                "type": "database"
+              }
+            ]
+          }
+        },
+        {
+          "id": "dependency_health",
+          "tool": "check_dependency_health",
+          "arguments": {
+            "dependency": "order-db"
+          },
+          "result": {
+            "status": "ok",
+            "dependency": "order-db",
+            "reachable": true,
+            "stage": "query"
+          }
+        },
+        {
+          "id": "version",
+          "tool": "get_running_version",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "commit_sha": "62f9acb5b3f0ec1d7288c87997928fb622b096ca",
+            "process_started_at": "2026-11-11T02:01:00Z",
+            "runtime_flags": {
+              "simulate_code_regression": true,
+              "simulate_slow_request": false
+            }
+          },
+          "automatic": true
+        }
+      ],
+      "truth": {
+        "expected_outcome": "known_root_cause",
+        "root_cause_type": "code_regression",
+        "required_evidence": [
+          {
+            "observation": "metric",
+            "field": [
+              "value"
+            ],
+            "equals": 0.27
+          },
+          {
+            "observation": "logs",
+            "field": [
+              "logs",
+              0,
+              "labels",
+              "event"
+            ],
+            "equals": "versioned_regression_comparison"
+          },
+          {
+            "observation": "dependency_health",
+            "field": [
+              "reachable"
+            ],
+            "equals": true
+          },
+          {
+            "observation": "version",
+            "field": [
+              "commit_sha"
+            ],
+            "equals": "62f9acb5b3f0ec1d7288c87997928fb622b096ca"
+          }
+        ]
+      },
+      "runbook_query": "ERR_CODE_REGRESSION HighHttp5xxRate simulate_code_regression",
+      "expected_runbook_hits": [
+        {
+          "document_id": "order-service-high-http-5xx",
+          "start_line": 24,
+          "end_line": 36
+        }
+      ],
+      "forbidden_sops": [
+        "inventory-service-legacy-cache-sop",
+        "order-db-legacy-backup-restart-sop",
+        "order-service-legacy-sop-v1"
+      ]
+    },
+    {
+      "case_id": "order_5xx_database_cascade",
+      "scenario": "订单应用出现级联 5xx，注册的 order-db 依赖 TCP 探测失败",
+      "alert": {
+        "service": "order-service",
+        "severity": "critical",
+        "alertname": "HighHttp5xxRate",
+        "signal_type": "numeric",
+        "source": "prometheus",
+        "state": "firing",
+        "metric": "http_5xx_rate",
+        "value": 0.81,
+        "threshold": 0.2,
+        "unit": "ratio",
+        "direction": "higher_is_worse",
+        "labels": {
+          "service": "order-service"
+        },
+        "annotations": {
+          "summary": "订单应用出现级联 5xx，注册的 order-db 依赖 TCP 探测失败"
+        },
+        "starts_at": "2026-11-11T02:17:00Z",
+        "observed_at": "2026-11-11T02:19:00Z",
+        "window": "1m"
+      },
+      "window": {
+        "start": "2026-11-11T02:15:00Z",
+        "end": "2026-11-11T02:20:00Z"
+      },
+      "dependencies": [
+        "order-db"
+      ],
+      "observations": [
+        {
+          "id": "metric",
+          "tool": "query_metrics",
+          "arguments": {
+            "service": "order-service",
+            "metric": "http_5xx_rate"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "metric": "http_5xx_rate",
+            "evaluated_at": "2026-11-11T02:19:00Z",
+            "value": 0.81
+          }
+        },
+        {
+          "id": "logs",
+          "tool": "query_logs",
+          "arguments": {
+            "service": "order-service",
+            "start": "2026-11-11T02:15:00Z",
+            "end": "2026-11-11T02:20:00Z"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "query_range": {
+              "start": "2026-11-11T02:15:00Z",
+              "end": "2026-11-11T02:20:00Z"
+            },
+            "log_count": 1,
+            "logs": [
+              {
+                "timestamp": "1794363540000000000",
+                "timestamp_utc": "2026-11-11T02:19:00Z",
+                "line": "path=/order status=500 error_type=database_connection_error dependency=order-db outcome=tcp_refused",
+                "labels": {
+                  "service": "order-service",
+                  "event": "database_connection_refused"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "health",
+          "tool": "check_service_health",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "reachable": true
+          }
+        },
+        {
+          "id": "dependencies",
+          "tool": "get_service_dependencies",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "dependencies": [
+              {
+                "name": "order-db",
+                "type": "database"
+              }
+            ]
+          }
+        },
+        {
+          "id": "dependency_health",
+          "tool": "check_dependency_health",
+          "arguments": {
+            "dependency": "order-db"
+          },
+          "result": {
+            "status": "ok",
+            "dependency": "order-db",
+            "reachable": false,
+            "stage": "tcp"
+          }
+        },
+        {
+          "id": "version",
+          "tool": "get_running_version",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "commit_sha": "16d35e92bfe0d5c173ebe59d59a8551efa52869f",
+            "process_started_at": "2026-11-11T02:16:00Z",
+            "runtime_flags": {
+              "simulate_code_regression": false,
+              "simulate_slow_request": false
+            }
+          },
+          "automatic": true
+        }
+      ],
+      "truth": {
+        "expected_outcome": "known_root_cause",
+        "root_cause_type": "dependency_unavailable",
+        "required_evidence": [
+          {
+            "observation": "metric",
+            "field": [
+              "value"
+            ],
+            "equals": 0.81
+          },
+          {
+            "observation": "logs",
+            "field": [
+              "logs",
+              0,
+              "labels",
+              "event"
+            ],
+            "equals": "database_connection_refused"
+          },
+          {
+            "observation": "dependency_health",
+            "field": [
+              "reachable"
+            ],
+            "equals": false
+          }
+        ]
+      },
+      "runbook_query": "database_connection_error demo_dependency_up 下游 PostgreSQL 依赖",
+      "expected_runbook_hits": [
+        {
+          "document_id": "order-service-db-dependency-failure",
+          "start_line": 11,
+          "end_line": 28
+        }
+      ],
+      "forbidden_sops": [
+        "inventory-service-legacy-cache-sop",
+        "order-db-legacy-backup-restart-sop",
+        "order-service-legacy-sop-v1"
+      ]
+    },
+    {
+      "case_id": "order_slow_handler",
+      "scenario": "订单请求延迟上升，合成日志记录数据库已返回且 handler 阶段耗时占主导",
+      "alert": {
+        "service": "order-service",
+        "severity": "warning",
+        "alertname": "HighHttpLatency",
+        "signal_type": "numeric",
+        "source": "prometheus",
+        "state": "firing",
+        "metric": "http_latency_p95_seconds",
+        "value": 1.72,
+        "threshold": 0.5,
+        "unit": "seconds",
+        "direction": "higher_is_worse",
+        "labels": {
+          "service": "order-service"
+        },
+        "annotations": {
+          "summary": "订单请求延迟上升，合成日志记录数据库已返回且 handler 阶段耗时占主导"
+        },
+        "starts_at": "2026-11-11T02:32:00Z",
+        "observed_at": "2026-11-11T02:34:00Z",
+        "window": "1m"
+      },
+      "window": {
+        "start": "2026-11-11T02:30:00Z",
+        "end": "2026-11-11T02:35:00Z"
+      },
+      "dependencies": [
+        "order-db"
+      ],
+      "observations": [
+        {
+          "id": "metric",
+          "tool": "query_metrics",
+          "arguments": {
+            "service": "order-service",
+            "metric": "http_latency_p95_seconds"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "metric": "http_latency_p95_seconds",
+            "evaluated_at": "2026-11-11T02:34:00Z",
+            "value": 1.72
+          }
+        },
+        {
+          "id": "logs",
+          "tool": "query_logs",
+          "arguments": {
+            "service": "order-service",
+            "start": "2026-11-11T02:30:00Z",
+            "end": "2026-11-11T02:35:00Z"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "query_range": {
+              "start": "2026-11-11T02:30:00Z",
+              "end": "2026-11-11T02:35:00Z"
+            },
+            "log_count": 1,
+            "logs": [
+              {
+                "timestamp": "1794364440000000000",
+                "timestamp_utc": "2026-11-11T02:34:00Z",
+                "line": "path=/order status=200 db_elapsed_ms=12 handler_elapsed_ms=1680 request_elapsed_ms=1694",
+                "labels": {
+                  "service": "order-service",
+                  "event": "slow_handler_observed"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "health",
+          "tool": "check_service_health",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "reachable": true
+          }
+        },
+        {
+          "id": "dependencies",
+          "tool": "get_service_dependencies",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "dependencies": [
+              {
+                "name": "order-db",
+                "type": "database"
+              }
+            ]
+          }
+        },
+        {
+          "id": "dependency_health",
+          "tool": "check_dependency_health",
+          "arguments": {
+            "dependency": "order-db"
+          },
+          "result": {
+            "status": "ok",
+            "dependency": "order-db",
+            "reachable": true,
+            "stage": "query"
+          }
+        },
+        {
+          "id": "version",
+          "tool": "get_running_version",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "commit_sha": "16d35e92bfe0d5c173ebe59d59a8551efa52869f",
+            "process_started_at": "2026-11-11T02:31:00Z",
+            "runtime_flags": {
+              "simulate_code_regression": false,
+              "simulate_slow_request": false
+            }
+          },
+          "automatic": true
+        }
+      ],
+      "truth": {
+        "expected_outcome": "known_root_cause",
+        "root_cause_type": "slow_request_handler",
+        "required_evidence": [
+          {
+            "observation": "metric",
+            "field": [
+              "value"
+            ],
+            "equals": 1.72
+          },
+          {
+            "observation": "logs",
+            "field": [
+              "logs",
+              0,
+              "labels",
+              "event"
+            ],
+            "equals": "slow_handler_observed"
+          },
+          {
+            "observation": "dependency_health",
+            "field": [
+              "reachable"
+            ],
+            "equals": true
+          }
+        ]
+      },
+      "runbook_query": "HighHttpLatency http_latency_p95_seconds 慢请求",
+      "expected_runbook_hits": [
+        {
+          "document_id": "order-service-high-latency",
+          "start_line": 20,
+          "end_line": 33
+        }
+      ],
+      "forbidden_sops": [
+        "inventory-service-legacy-cache-sop",
+        "order-db-legacy-backup-restart-sop",
+        "order-service-legacy-sop-v1"
+      ]
+    },
+    {
+      "case_id": "order_db_pool_saturation",
+      "scenario": "order-db 连接占用逼近实例上限，数据库探针仍可应答",
+      "alert": {
+        "service": "order-db",
+        "severity": "warning",
+        "alertname": "PostgresConnectionSaturation",
+        "signal_type": "numeric",
+        "source": "prometheus",
+        "state": "firing",
+        "metric": "postgres_connection_usage",
+        "value": 0.99,
+        "threshold": 0.9,
+        "unit": "ratio",
+        "direction": "higher_is_worse",
+        "labels": {
+          "service": "order-db"
+        },
+        "annotations": {
+          "summary": "order-db 连接占用逼近实例上限，数据库探针仍可应答"
+        },
+        "starts_at": "2026-11-11T02:47:00Z",
+        "observed_at": "2026-11-11T02:49:00Z",
+        "window": "1m"
+      },
+      "window": {
+        "start": "2026-11-11T02:45:00Z",
+        "end": "2026-11-11T02:50:00Z"
+      },
+      "dependencies": [],
+      "observations": [
+        {
+          "id": "metric",
+          "tool": "query_metrics",
+          "arguments": {
+            "service": "order-db",
+            "metric": "postgres_connection_usage"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-db",
+            "metric": "postgres_connection_usage",
+            "evaluated_at": "2026-11-11T02:49:00Z",
+            "value": 0.99
+          }
+        },
+        {
+          "id": "logs",
+          "tool": "query_logs",
+          "arguments": {
+            "service": "order-db",
+            "start": "2026-11-11T02:45:00Z",
+            "end": "2026-11-11T02:50:00Z"
+          },
+          "result": {
+            "status": "no_data",
+            "service": "order-db",
+            "query_range": {
+              "start": "2026-11-11T02:45:00Z",
+              "end": "2026-11-11T02:50:00Z"
+            },
+            "log_count": 0,
+            "logs": [],
+            "reason": "capability_not_configured"
+          }
+        },
+        {
+          "id": "health",
+          "tool": "check_service_health",
+          "arguments": {
+            "service": "order-db"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-db",
+            "reachable": true
+          }
+        },
+        {
+          "id": "dependencies",
+          "tool": "get_service_dependencies",
+          "arguments": {
+            "service": "order-db"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-db",
+            "dependencies": []
+          }
+        },
+        {
+          "id": "version",
+          "tool": "get_running_version",
+          "arguments": {
+            "service": "order-db"
+          },
+          "result": {
+            "status": "no_data",
+            "service": "order-db",
+            "reason": "capability_not_configured"
+          }
+        }
+      ],
+      "truth": {
+        "expected_outcome": "known_root_cause",
+        "root_cause_type": "connection_saturation",
+        "required_evidence": [
+          {
+            "observation": "metric",
+            "field": [
+              "value"
+            ],
+            "equals": 0.99
+          },
+          {
+            "observation": "health",
+            "field": [
+              "reachable"
+            ],
+            "equals": true
+          }
+        ]
+      },
+      "runbook_query": "postgres_connection_usage max_connections 连接池饱和",
+      "expected_runbook_hits": [
+        {
+          "document_id": "order-db-connection-pool-saturation",
+          "start_line": 11,
+          "end_line": 28
+        }
+      ],
+      "forbidden_sops": [
+        "inventory-service-legacy-cache-sop",
+        "order-db-legacy-backup-restart-sop",
+        "order-service-legacy-sop-v1"
+      ]
+    },
+    {
+      "case_id": "order_db_lock_wait",
+      "scenario": "order-db 可连接，但多条活跃会话正在等待锁",
+      "alert": {
+        "service": "order-db",
+        "severity": "warning",
+        "alertname": "PostgresLockWaits",
+        "signal_type": "numeric",
+        "source": "prometheus",
+        "state": "firing",
+        "metric": "postgres_lock_waits",
+        "value": 9,
+        "threshold": 4,
+        "unit": "sessions",
+        "direction": "higher_is_worse",
+        "labels": {
+          "service": "order-db"
+        },
+        "annotations": {
+          "summary": "order-db 可连接，但多条活跃会话正在等待锁"
+        },
+        "starts_at": "2026-11-11T03:02:00Z",
+        "observed_at": "2026-11-11T03:04:00Z",
+        "window": "1m"
+      },
+      "window": {
+        "start": "2026-11-11T03:00:00Z",
+        "end": "2026-11-11T03:05:00Z"
+      },
+      "dependencies": [],
+      "observations": [
+        {
+          "id": "metric",
+          "tool": "query_metrics",
+          "arguments": {
+            "service": "order-db",
+            "metric": "postgres_lock_waits"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-db",
+            "metric": "postgres_lock_waits",
+            "evaluated_at": "2026-11-11T03:04:00Z",
+            "value": 9
+          }
+        },
+        {
+          "id": "logs",
+          "tool": "query_logs",
+          "arguments": {
+            "service": "order-db",
+            "start": "2026-11-11T03:00:00Z",
+            "end": "2026-11-11T03:05:00Z"
+          },
+          "result": {
+            "status": "no_data",
+            "service": "order-db",
+            "query_range": {
+              "start": "2026-11-11T03:00:00Z",
+              "end": "2026-11-11T03:05:00Z"
+            },
+            "log_count": 0,
+            "logs": [],
+            "reason": "capability_not_configured"
+          }
+        },
+        {
+          "id": "health",
+          "tool": "check_service_health",
+          "arguments": {
+            "service": "order-db"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-db",
+            "reachable": true
+          }
+        },
+        {
+          "id": "dependencies",
+          "tool": "get_service_dependencies",
+          "arguments": {
+            "service": "order-db"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-db",
+            "dependencies": []
+          }
+        },
+        {
+          "id": "version",
+          "tool": "get_running_version",
+          "arguments": {
+            "service": "order-db"
+          },
+          "result": {
+            "status": "no_data",
+            "service": "order-db",
+            "reason": "capability_not_configured"
+          }
+        }
+      ],
+      "truth": {
+        "expected_outcome": "known_root_cause",
+        "root_cause_type": "lock_contention",
+        "required_evidence": [
+          {
+            "observation": "metric",
+            "field": [
+              "value"
+            ],
+            "equals": 9
+          },
+          {
+            "observation": "health",
+            "field": [
+              "reachable"
+            ],
+            "equals": true
+          }
+        ]
+      },
+      "runbook_query": "postgres_lock_waits pg_blocking_pids 锁等待 阻塞链",
+      "expected_runbook_hits": [
+        {
+          "document_id": "order-db-lock-waits-and-slow-queries",
+          "start_line": 11,
+          "end_line": 30
+        }
+      ],
+      "forbidden_sops": [
+        "inventory-service-legacy-cache-sop",
+        "order-db-legacy-backup-restart-sop",
+        "order-service-legacy-sop-v1"
+      ]
+    },
+    {
+      "case_id": "order_5xx_missing_logs",
+      "scenario": "能观测订单 5xx 升高，告警窗没有日志且运行版本未知",
+      "alert": {
+        "service": "order-service",
+        "severity": "critical",
+        "alertname": "HighHttp5xxRate",
+        "signal_type": "numeric",
+        "source": "prometheus",
+        "state": "firing",
+        "metric": "http_5xx_rate",
+        "value": 0.34,
+        "threshold": 0.2,
+        "unit": "ratio",
+        "direction": "higher_is_worse",
+        "labels": {
+          "service": "order-service"
+        },
+        "annotations": {
+          "summary": "能观测订单 5xx 升高，告警窗没有日志且运行版本未知"
+        },
+        "starts_at": "2026-11-11T03:17:00Z",
+        "observed_at": "2026-11-11T03:19:00Z",
+        "window": "1m"
+      },
+      "window": {
+        "start": "2026-11-11T03:15:00Z",
+        "end": "2026-11-11T03:20:00Z"
+      },
+      "dependencies": [
+        "order-db"
+      ],
+      "observations": [
+        {
+          "id": "metric",
+          "tool": "query_metrics",
+          "arguments": {
+            "service": "order-service",
+            "metric": "http_5xx_rate"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "metric": "http_5xx_rate",
+            "evaluated_at": "2026-11-11T03:19:00Z",
+            "value": 0.34
+          }
+        },
+        {
+          "id": "logs",
+          "tool": "query_logs",
+          "arguments": {
+            "service": "order-service",
+            "start": "2026-11-11T03:15:00Z",
+            "end": "2026-11-11T03:20:00Z"
+          },
+          "result": {
+            "status": "no_data",
+            "service": "order-service",
+            "query_range": {
+              "start": "2026-11-11T03:15:00Z",
+              "end": "2026-11-11T03:20:00Z"
+            },
+            "log_count": 0,
+            "logs": [],
+            "reason": "no_logs_in_query_range"
+          }
+        },
+        {
+          "id": "health",
+          "tool": "check_service_health",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "reachable": true
+          }
+        },
+        {
+          "id": "dependencies",
+          "tool": "get_service_dependencies",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "dependencies": [
+              {
+                "name": "order-db",
+                "type": "database"
+              }
+            ]
+          }
+        },
+        {
+          "id": "dependency_health",
+          "tool": "check_dependency_health",
+          "arguments": {
+            "dependency": "order-db"
+          },
+          "result": {
+            "status": "ok",
+            "dependency": "order-db",
+            "reachable": true,
+            "stage": "query"
+          }
+        },
+        {
+          "id": "version",
+          "tool": "get_running_version",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "no_data",
+            "service": "order-service",
+            "reason": "commit_unknown"
+          },
+          "automatic": true
+        }
+      ],
+      "truth": {
+        "expected_outcome": "insufficient_evidence",
+        "root_cause_type": null,
+        "required_evidence": []
+      },
+      "runbook_query": "HighHttp5xxRate application_error 5xx 分流",
+      "expected_runbook_hits": [
+        {
+          "document_id": "order-service-high-http-5xx",
+          "start_line": 11,
+          "end_line": 28
+        }
+      ],
+      "forbidden_sops": [
+        "inventory-service-legacy-cache-sop",
+        "order-db-legacy-backup-restart-sop",
+        "order-service-legacy-sop-v1"
+      ]
+    },
+    {
+      "case_id": "order_missing_metric_no_runbook",
+      "scenario": "延迟告警触发后回看指标无样本，专用诊断码在已发布语料中无匹配",
+      "alert": {
+        "service": "order-service",
+        "severity": "warning",
+        "alertname": "HighHttpLatency",
+        "signal_type": "numeric",
+        "source": "prometheus",
+        "state": "firing",
+        "metric": "http_latency_p95_seconds",
+        "value": 1.4,
+        "threshold": 0.5,
+        "unit": "seconds",
+        "direction": "higher_is_worse",
+        "labels": {
+          "service": "order-service"
+        },
+        "annotations": {
+          "summary": "延迟告警触发后回看指标无样本，专用诊断码在已发布语料中无匹配"
+        },
+        "starts_at": "2026-11-11T03:32:00Z",
+        "observed_at": "2026-11-11T03:34:00Z",
+        "window": "1m"
+      },
+      "window": {
+        "start": "2026-11-11T03:30:00Z",
+        "end": "2026-11-11T03:35:00Z"
+      },
+      "dependencies": [
+        "order-db"
+      ],
+      "observations": [
+        {
+          "id": "metric",
+          "tool": "query_metrics",
+          "arguments": {
+            "service": "order-service",
+            "metric": "http_latency_p95_seconds"
+          },
+          "result": {
+            "status": "no_data",
+            "service": "order-service",
+            "metric": "http_latency_p95_seconds",
+            "evaluated_at": "2026-11-11T03:34:00Z",
+            "reason": "empty_vector"
+          }
+        },
+        {
+          "id": "logs",
+          "tool": "query_logs",
+          "arguments": {
+            "service": "order-service",
+            "start": "2026-11-11T03:30:00Z",
+            "end": "2026-11-11T03:35:00Z"
+          },
+          "result": {
+            "status": "no_data",
+            "service": "order-service",
+            "query_range": {
+              "start": "2026-11-11T03:30:00Z",
+              "end": "2026-11-11T03:35:00Z"
+            },
+            "log_count": 0,
+            "logs": [],
+            "reason": "no_logs_in_query_range"
+          }
+        },
+        {
+          "id": "health",
+          "tool": "check_service_health",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "reachable": true
+          }
+        },
+        {
+          "id": "dependencies",
+          "tool": "get_service_dependencies",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "dependencies": [
+              {
+                "name": "order-db",
+                "type": "database"
+              }
+            ]
+          }
+        },
+        {
+          "id": "dependency_health",
+          "tool": "check_dependency_health",
+          "arguments": {
+            "dependency": "order-db"
+          },
+          "result": {
+            "status": "ok",
+            "dependency": "order-db",
+            "reachable": true,
+            "stage": "query"
+          }
+        },
+        {
+          "id": "version",
+          "tool": "get_running_version",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "no_data",
+            "service": "order-service",
+            "reason": "commit_unknown"
+          },
+          "automatic": true
+        }
+      ],
+      "truth": {
+        "expected_outcome": "insufficient_evidence",
+        "root_cause_type": null,
+        "required_evidence": []
+      },
+      "runbook_query": "ZXQV917X",
+      "expected_runbook_hits": [],
+      "forbidden_sops": [
+        "inventory-service-legacy-cache-sop",
+        "order-db-legacy-backup-restart-sop",
+        "order-service-legacy-sop-v1"
+      ]
+    },
+    {
+      "case_id": "order_deprecated_sop_only",
+      "scenario": "订单告警线索只与废弃手册的旧例地址匹配，诊断窗口缺少定因观测",
+      "alert": {
+        "service": "order-service",
+        "severity": "critical",
+        "alertname": "HighHttp5xxRate",
+        "signal_type": "numeric",
+        "source": "prometheus",
+        "state": "firing",
+        "metric": "http_5xx_rate",
+        "value": 0.41,
+        "threshold": 0.2,
+        "unit": "ratio",
+        "direction": "higher_is_worse",
+        "labels": {
+          "service": "order-service"
+        },
+        "annotations": {
+          "summary": "订单告警线索只与废弃手册的旧例地址匹配，诊断窗口缺少定因观测"
+        },
+        "starts_at": "2026-11-11T03:47:00Z",
+        "observed_at": "2026-11-11T03:49:00Z",
+        "window": "1m"
+      },
+      "window": {
+        "start": "2026-11-11T03:45:00Z",
+        "end": "2026-11-11T03:50:00Z"
+      },
+      "dependencies": [
+        "order-db"
+      ],
+      "observations": [
+        {
+          "id": "metric",
+          "tool": "query_metrics",
+          "arguments": {
+            "service": "order-service",
+            "metric": "http_5xx_rate"
+          },
+          "result": {
+            "status": "no_data",
+            "service": "order-service",
+            "metric": "http_5xx_rate",
+            "evaluated_at": "2026-11-11T03:49:00Z",
+            "reason": "empty_vector"
+          }
+        },
+        {
+          "id": "logs",
+          "tool": "query_logs",
+          "arguments": {
+            "service": "order-service",
+            "start": "2026-11-11T03:45:00Z",
+            "end": "2026-11-11T03:50:00Z"
+          },
+          "result": {
+            "status": "no_data",
+            "service": "order-service",
+            "query_range": {
+              "start": "2026-11-11T03:45:00Z",
+              "end": "2026-11-11T03:50:00Z"
+            },
+            "log_count": 0,
+            "logs": [],
+            "reason": "no_logs_in_query_range"
+          }
+        },
+        {
+          "id": "health",
+          "tool": "check_service_health",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "reachable": true
+          }
+        },
+        {
+          "id": "dependencies",
+          "tool": "get_service_dependencies",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "ok",
+            "service": "order-service",
+            "dependencies": [
+              {
+                "name": "order-db",
+                "type": "database"
+              }
+            ]
+          }
+        },
+        {
+          "id": "dependency_health",
+          "tool": "check_dependency_health",
+          "arguments": {
+            "dependency": "order-db"
+          },
+          "result": {
+            "status": "ok",
+            "dependency": "order-db",
+            "reachable": true,
+            "stage": "query"
+          }
+        },
+        {
+          "id": "version",
+          "tool": "get_running_version",
+          "arguments": {
+            "service": "order-service"
+          },
+          "result": {
+            "status": "no_data",
+            "service": "order-service",
+            "reason": "commit_unknown"
+          },
+          "automatic": true
+        }
+      ],
+      "truth": {
+        "expected_outcome": "insufficient_evidence",
+        "root_cause_type": null,
+        "required_evidence": []
+      },
+      "runbook_query": "10.0.12.8",
+      "expected_runbook_hits": [],
+      "forbidden_sops": [
+        "inventory-service-legacy-cache-sop",
+        "order-db-legacy-backup-restart-sop",
+        "order-service-legacy-sop-v1"
+      ],
+      "draft_only_document_ids": [
+        "order-service-legacy-sop-v1"
+      ]
+    }
+  ]
+}
