@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 
 from db import tables
 from db.config import database_url as configured_database_url, get_engine
+from db.config import read_snapshot
 from investigation.checkpoint import encode, projection_digest
 from investigation.event_cursor import EventCursor
 from investigation.models import (
@@ -78,23 +79,9 @@ class RuntimeStore:
 
     @contextmanager
     def read(self):
-        """Repeatable-read snapshot; the session default forbids writes."""
-        connection = self.engine.connect().execution_options(
-            isolation_level="REPEATABLE READ"
-        )
-        try:
-            connection.exec_driver_sql("SET SESSION TRANSACTION READ ONLY")
-            connection.commit()
-            with connection.begin():
-                yield connection
-        finally:
-            if connection.in_transaction():
-                connection.rollback()
-            try:
-                connection.exec_driver_sql("SET SESSION TRANSACTION READ WRITE")
-                connection.commit()
-            finally:
-                connection.close()
+        """Read-only repeatable-read snapshot, including across SSE cursor reads."""
+        with self.engine.connect() as connection, read_snapshot(connection) as snapshot:
+            yield snapshot
 
     @staticmethod
     def _session(row):
@@ -518,9 +505,8 @@ class RuntimeStore:
         return payload
 
     def claim(self, owner, limits):
-        # Two schedulers can race on the coordination row; MySQL may pick a
-        # deadlock victim instead of merely blocking. Retry the whole short
-        # transaction so the loser re-reads committed state.
+        # MySQL may abort a contended claim. Retry the entire transaction so the
+        # next attempt re-reads committed state.
         for attempt in range(3):
             try:
                 return self._claim_once(owner, limits)
@@ -542,27 +528,38 @@ class RuntimeStore:
                 return None
         now = self.clock()
         with self.transaction() as db:
-            db.execute(
-                mysql_insert(tables.runtime_coordination)
-                .values(name="worker_claim")
-                .prefix_with("IGNORE")
-            )
-            db.execute(
+            locked = db.execute(
                 select(tables.runtime_coordination.c.name)
                 .where(tables.runtime_coordination.c.name == "worker_claim")
                 .with_for_update()
-            ).first()
+            ).scalar_one_or_none()
+            if locked is None:
+                # Migrations seed this row. If absent, the upsert takes an exclusive
+                # lock even when a concurrent repair has already inserted the row.
+                db.execute(
+                    mysql_insert(tables.runtime_coordination).values(name="worker_claim")
+                    .on_duplicate_key_update(name="worker_claim")
+                )
+            sessions = tables.investigation_sessions.c
             running = db.execute(
-                select(tables.investigation_sessions)
-                .where(tables.investigation_sessions.c.status == S.RUNNING.value)
-                .with_for_update()
-            ).mappings()
+                select(sessions.session_id, sessions.lease_until)
+                .where(sessions.status == S.RUNNING.value)
+            ).all()
             if any(
-                row["lease_until"] is not None
-                and row["lease_until"] > _utc_naive(now)
-                for row in running
+                lease_until is not None and lease_until > _utc_naive(now)
+                for _, lease_until in running
             ):
                 return None
+            # The coordination row excludes new claims. Recheck expired leases
+            # under the same Session key lock used by renewal and completion.
+            for session_id, _ in running:
+                running_session = self.get(session_id, db, for_update=True)
+                if (
+                    running_session.status == S.RUNNING
+                    and running_session.lease_until is not None
+                    and running_session.lease_until > now
+                ):
+                    return None
             queued_rows = db.execute(
                 select(tables.investigation_sessions)
                 .where(tables.investigation_sessions.c.status == S.QUEUED.value)

@@ -711,7 +711,7 @@ class InvestigationManager:
                 self.store.save(session, db)
 
     def sync_incident(self, session_id, claim=None):
-        # SQLite -> JSON -> SQLite acknowledgement is an idempotent outbox, not a cross-store transaction.
+        # Recovery may repeat the Incident projection if it committed before the Runtime ack.
         with self.store.read() as db:
             session = self.store.get(session_id, db)
             checkpoint = self.store.load_checkpoint(session, db)
@@ -728,10 +728,8 @@ class InvestigationManager:
         events = []
         if not checkpoint.get("projected"):
             try:
-                # All publication is serialized against Worker/CAS replacement,
-                # including recovery without a claim. A late ack cannot undo JSON.
-                # JSON commit and outbox ack remain separate crash boundaries;
-                # no model/tool I/O or remediation action is in this transaction.
+                # The projection and Runtime acknowledgement keep separate commit points.
+                # This transaction does no model, tool or remediation I/O.
                 with self.store.transaction() as db:
                     current = self.store.get(session_id, db)
                     if claim:
@@ -742,7 +740,10 @@ class InvestigationManager:
                     if current.state_version != session.state_version:
                         self.store.event(db, session_id, "incident_projection_superseded")
                         return
-                    outcome = self.incident_store.apply_runtime_projection(session, checkpoint)
+                    shared_db = db if self.incident_store.engine is self.store.engine else None
+                    outcome = self.incident_store.apply_runtime_projection(
+                        session, checkpoint, db=shared_db,
+                    )
                 if not isinstance(outcome, RuntimeProjectionResult):
                     raise RuntimeIntegrityError("unconfirmed_incident_projection")
                 if outcome == RuntimeProjectionResult.MISSING:
@@ -833,11 +834,11 @@ class InvestigationManager:
                                 events.append(("remediation_projection_recovered", {"proposal_created": True}))
         if not checkpoint.get("projection_error_category"):
             checkpoint["projected"] = True
-        # A concurrent Worker may have saved a newer checkpoint during file I/O.
-        # Acknowledge only the snapshot actually projected; newer work stays pending.
+        # Lock the Session before touching checkpoints/outbox rows, as the Worker
+        # does. A concurrent write may already have superseded the projected version.
         try:
             with self.store.transaction() as db:
-                latest = self.store.get(session_id, db)
+                latest = self.store.get(session_id, db, for_update=True)
                 if latest.state_version != session.state_version:
                     self.store.event(db, session_id, "incident_projection_superseded")
                     return

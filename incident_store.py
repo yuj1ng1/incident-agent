@@ -11,6 +11,7 @@ from sqlalchemy.exc import OperationalError
 
 from db import tables
 from db.config import database_url as configured_database_url, get_engine
+from db.config import read_snapshot
 from models.incident import Evidence, HistoryArchive, Incident
 from models.investigation import InvestigationRecord
 from models.recovery import (
@@ -96,22 +97,8 @@ class IncidentStore:
 
     @contextmanager
     def read(self):
-        connection = self.engine.connect().execution_options(
-            isolation_level="REPEATABLE READ"
-        )
-        try:
-            connection.exec_driver_sql("SET SESSION TRANSACTION READ ONLY")
-            connection.commit()
-            with connection.begin():
-                yield connection
-        finally:
-            if connection.in_transaction():
-                connection.rollback()
-            try:
-                connection.exec_driver_sql("SET SESSION TRANSACTION READ WRITE")
-                connection.commit()
-            finally:
-                connection.close()
+        with self.engine.connect() as connection, read_snapshot(connection) as snapshot:
+            yield snapshot
 
     @staticmethod
     def create_empty_data():
@@ -555,11 +542,13 @@ class IncidentStore:
                 incident = latest
             self._save_incident_in_tx(db, fingerprint, incident)
 
-    def apply_runtime_projection(self, session, checkpoint):
-        """Return an explicit durable outcome; missing data is never success."""
+    def apply_runtime_projection(self, session, checkpoint, *, db=None):
+        """Apply in the caller's transaction when it shares the Incident engine."""
         from investigation.models import SessionStatus as S
 
-        with self.transaction() as db:
+        if self.read_only:
+            raise PermissionError("incident_store_read_only")
+        with (self.transaction() if db is None else nullcontext(db)) as db:
             row = db.execute(
                 select(tables.incidents)
                 .where(tables.incidents.c.incident_id == session.incident_id)

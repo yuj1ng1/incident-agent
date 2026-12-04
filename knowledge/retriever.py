@@ -1,5 +1,8 @@
 """Hybrid service-scoped knowledge retriever (MySQL ngram + exact + cosine + RRF)."""
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
 import re
 import time
 
@@ -25,6 +28,59 @@ DEFAULT_RRF_K = 60
 DEFAULT_EXACT_BONUS = 0.02
 DEFAULT_MIN_LEXICAL_SCORE = 0.5
 DEFAULT_MIN_VECTOR_SCORE = 0.28
+
+
+@dataclass(frozen=True, slots=True)
+class RetrievalMeasurement:
+    """Client timings. SQL reads include pool checkout, transactions and row fetches."""
+
+    status: str
+    method: str
+    vector_pool_count: int
+    vector_candidate_count: int
+    lexical_candidate_count: int
+    embedding_ms: float
+    sql_read_ms: float
+    similarity_ms: float
+    total_ms: float
+
+
+_measurements: ContextVar[list[RetrievalMeasurement] | None] = ContextVar(
+    "retrieval_measurements",
+    default=None,
+)
+
+
+@contextmanager
+def capture_retrieval_measurements() -> Iterator[list[RetrievalMeasurement]]:
+    """Collect measurements from synchronous searches in the current context."""
+    rows = []
+    token = _measurements.set(rows)
+    try:
+        yield rows
+    finally:
+        _measurements.reset(token)
+
+
+@dataclass(slots=True)
+class _RetrievalTiming:
+    active: bool
+    ms: dict[str, float] = field(default_factory=dict)
+    vector_pool_count: int = 0
+    vector_candidate_count: int = 0
+    lexical_candidate_count: int = 0
+
+    @contextmanager
+    def measure(self, key: str) -> Iterator[None]:
+        if not self.active:
+            yield
+            return
+        started = time.perf_counter()
+        try:
+            yield
+        finally:
+            elapsed_ms = (time.perf_counter() - started) * 1000
+            self.ms[key] = self.ms.get(key, 0.0) + elapsed_ms
 
 _UPPER_CODE_RE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")
 _CAMEL_IDENT_RE = re.compile(r"\b[A-Z][a-z0-9]+(?:[A-Z0-9][A-Za-z0-9]*)+\b")
@@ -234,15 +290,17 @@ class KnowledgeRetriever:
         service: str,
         query: str,
         candidate_limit: int,
+        timing: _RetrievalTiming,
     ) -> tuple[list[dict], dict[str, int]]:
         identifiers = extract_exact_identifiers(query)
         ascii_terms, cjk_bigrams = _extract_meaningful_terms(query)
-        raw_rows = self.store.search_published_fulltext(
-            service=service,
-            query=query,
-            identifiers=identifiers,
-            limit=candidate_limit,
-        )
+        with timing.measure("sql_read"):
+            raw_rows = self.store.search_published_fulltext(
+                service=service,
+                query=query,
+                identifiers=identifiers,
+                limit=candidate_limit,
+            )
 
         # Require either an exact identifier match or meaningful lexical overlap.
         ranked: list[tuple[tuple, dict]] = []
@@ -278,6 +336,7 @@ class KnowledgeRetriever:
         ranked.sort(key=lambda item: item[0])
         ordered_rows = [item[1] for item in ranked]
         ranks = {row["chunk_id"]: idx for idx, row in enumerate(ordered_rows, start=1)}
+        timing.lexical_candidate_count = len(ranks)
         return ordered_rows, ranks
 
     def _run_vector_branch(
@@ -286,29 +345,35 @@ class KnowledgeRetriever:
         service: str,
         query: str,
         candidate_limit: int,
+        timing: _RetrievalTiming,
     ) -> tuple[list[tuple[str, float]], dict[str, int], int]:
         if self.embedding_provider is None:
             raise EmbeddingError("embedding_provider_not_configured")
-        query_vec = self.embedding_provider.embed_query(query)
-        vector_rows = self.store.list_published_chunk_vectors(
-            service=service,
-            embedding_model=self.embedding_provider.model_name,
-            embedding_dim=self.embedding_provider.dimension,
-        )
-        scored: list[tuple[str, float]] = []
-        for row in vector_rows:
-            chunk_vec = decode_float32(
-                row["embedding_vector"],
-                expected_dim=self.embedding_provider.dimension,
+        with timing.measure("embedding"):
+            query_vec = self.embedding_provider.embed_query(query)
+        with timing.measure("sql_read"):
+            vector_rows = self.store.list_published_chunk_vectors(
+                service=service,
+                embedding_model=self.embedding_provider.model_name,
+                embedding_dim=self.embedding_provider.dimension,
             )
-            sim = cosine_similarity(query_vec, chunk_vec)
-            if sim >= self.min_vector_score:
-                scored.append((row["chunk_id"], sim))
-        scored.sort(key=lambda item: (-item[1], item[0]))
-        top_candidates = scored[:candidate_limit]
-        ranks = {
-            chunk_id: idx for idx, (chunk_id, _) in enumerate(top_candidates, start=1)
-        }
+        with timing.measure("similarity"):
+            scored: list[tuple[str, float]] = []
+            for row in vector_rows:
+                chunk_vec = decode_float32(
+                    row["embedding_vector"],
+                    expected_dim=self.embedding_provider.dimension,
+                )
+                sim = cosine_similarity(query_vec, chunk_vec)
+                timing.vector_pool_count += 1
+                if sim >= self.min_vector_score:
+                    scored.append((row["chunk_id"], sim))
+            scored.sort(key=lambda item: (-item[1], item[0]))
+            top_candidates = scored[:candidate_limit]
+            ranks = {
+                chunk_id: idx for idx, (chunk_id, _) in enumerate(top_candidates, start=1)
+            }
+        timing.vector_candidate_count = len(ranks)
         return top_candidates, ranks, len(vector_rows)
 
     @staticmethod
@@ -352,6 +417,34 @@ class KnowledgeRetriever:
             top_k,
             method,
         )
+        measurements = _measurements.get()
+        timing = _RetrievalTiming(active=measurements is not None)
+        started = time.perf_counter()
+        result = self._search(clean_service, clean_query, top_k, method, timing)
+        if measurements is not None:
+            measurements.append(
+                RetrievalMeasurement(
+                    status=result.status,
+                    method=method,
+                    vector_pool_count=timing.vector_pool_count,
+                    vector_candidate_count=timing.vector_candidate_count,
+                    lexical_candidate_count=timing.lexical_candidate_count,
+                    embedding_ms=timing.ms.get("embedding", 0.0),
+                    sql_read_ms=timing.ms.get("sql_read", 0.0),
+                    similarity_ms=timing.ms.get("similarity", 0.0),
+                    total_ms=(time.perf_counter() - started) * 1000,
+                )
+            )
+        return result
+
+    def _search(
+        self,
+        clean_service: str,
+        clean_query: str,
+        top_k: int,
+        method: str,
+        timing: _RetrievalTiming,
+    ) -> SearchResult:
         started = time.perf_counter()
         candidate_limit = max(top_k * 6, 30)
 
@@ -361,6 +454,7 @@ class KnowledgeRetriever:
                     service=clean_service,
                     query=clean_query,
                     candidate_limit=candidate_limit,
+                    timing=timing,
                 )
                 elapsed_ms = (time.perf_counter() - started) * 1000.0
                 if not lex_rows:
@@ -396,12 +490,14 @@ class KnowledgeRetriever:
                     service=clean_service,
                     query=clean_query,
                     candidate_limit=candidate_limit,
+                    timing=timing,
                 )
                 top_vec = vec_candidates[:top_k]
-                payloads = self.store.fetch_published_chunks_by_ids(
-                    service=clean_service,
-                    chunk_ids=[cid for cid, _ in top_vec],
-                )
+                with timing.measure("sql_read"):
+                    payloads = self.store.fetch_published_chunks_by_ids(
+                        service=clean_service,
+                        chunk_ids=[cid for cid, _ in top_vec],
+                    )
                 elapsed_ms = (time.perf_counter() - started) * 1000.0
                 hits_list = [
                     self._build_hit(
@@ -436,6 +532,7 @@ class KnowledgeRetriever:
                 service=clean_service,
                 query=clean_query,
                 candidate_limit=candidate_limit,
+                timing=timing,
             )
             lex_by_id = {row["chunk_id"]: row for row in lex_rows}
             exact_ids = {
@@ -449,6 +546,7 @@ class KnowledgeRetriever:
                     service=clean_service,
                     query=clean_query,
                     candidate_limit=candidate_limit,
+                    timing=timing,
                 )
             except EmbeddingError as exc:
                 if not self.allow_lexical_fallback:
@@ -463,19 +561,21 @@ class KnowledgeRetriever:
                         elapsed_ms=elapsed_ms,
                     )
 
-            fused = reciprocal_rank_fusion(
-                lex_ranks,
-                vec_ranks,
-                exact_matches=exact_ids,
-                rrf_k=self.rrf_k,
-                exact_bonus=self.exact_bonus,
-            )
+            with timing.measure("similarity"):
+                fused = reciprocal_rank_fusion(
+                    lex_ranks,
+                    vec_ranks,
+                    exact_matches=exact_ids,
+                    rrf_k=self.rrf_k,
+                    exact_bonus=self.exact_bonus,
+                )
             top_fused = fused[:top_k]
             missing_ids = [cid for cid, _ in top_fused if cid not in lex_by_id]
-            fetched = self.store.fetch_published_chunks_by_ids(
-                service=clean_service,
-                chunk_ids=missing_ids,
-            )
+            with timing.measure("sql_read"):
+                fetched = self.store.fetch_published_chunks_by_ids(
+                    service=clean_service,
+                    chunk_ids=missing_ids,
+                )
             identifiers = extract_exact_identifiers(clean_query)
             hits_list: list[SearchHit] = []
             for cid, score in top_fused:

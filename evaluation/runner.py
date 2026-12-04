@@ -75,15 +75,17 @@ def isolated_database_url(value: str) -> URL:
 
 
 @contextmanager
-def _mysql_only_sockets(url):
-    """Apply the D1/P6.4 process-local I/O boundary to this synchronous suite."""
-    target = (url.host, url.port)
+def _mysql_only_sockets(url, *, loopback_http_port=None):
+    """Allow the disposable MySQL and, for the load suite, its own HTTP listener."""
+    targets = {(url.host, url.port)}
+    if loopback_http_port is not None:
+        targets.add(("127.0.0.1", loopback_http_port))
 
     def guarded(original):
         def call(first, *args, **kwargs):
             address = args[0] if isinstance(first, socket.socket) else first
-            if address != target:
-                raise BoundaryViolation("evaluation attempted a non-MySQL socket connection")
+            if address not in targets:
+                raise BoundaryViolation("evaluation attempted an outbound socket connection")
             return original(first, *args, **kwargs)
 
         return call
@@ -91,8 +93,8 @@ def _mysql_only_sockets(url):
     getaddrinfo = socket.getaddrinfo
 
     def resolve(host, port, *args, **kwargs):
-        if (host, port) != target:
-            raise BoundaryViolation("evaluation attempted non-MySQL address resolution")
+        if (host, port) not in targets:
+            raise BoundaryViolation("evaluation attempted outbound address resolution")
         return getaddrinfo(host, port, *args, **kwargs)
 
     def reject_datagram(*args, **kwargs):

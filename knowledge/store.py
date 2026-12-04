@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 
 from db import tables
 from db.config import database_url as configured_database_url, get_engine
+from db.config import read_snapshot
 from knowledge.chunker import (
     DEFAULT_MAX_CHUNK_CHARS,
     DEFAULT_MAX_MARKDOWN_BYTES,
@@ -111,36 +112,25 @@ class KnowledgeStore:
 
     @contextmanager
     def read(self):
-        """Repeatable-read snapshot; session default forbids writes."""
+        """Read-only repeatable-read snapshot for the selected query."""
         try:
-            connection = self.engine.connect().execution_options(
-                isolation_level="REPEATABLE READ"
-            )
+            connection = self.engine.connect()
         except OperationalError as exc:
             raise KnowledgeStorageError("knowledge_database_unavailable") from exc
         except SQLAlchemyError as exc:
             raise KnowledgeStorageError(
                 f"knowledge_read_failed:{type(exc).__name__}"
             ) from exc
-        try:
-            connection.exec_driver_sql("SET SESSION TRANSACTION READ ONLY")
-            connection.commit()
-            with connection.begin():
-                yield connection
-        except OperationalError as exc:
-            raise KnowledgeStorageError("knowledge_database_unavailable") from exc
-        except SQLAlchemyError as exc:
-            raise KnowledgeStorageError(
-                f"knowledge_read_failed:{type(exc).__name__}"
-            ) from exc
-        finally:
-            if connection.in_transaction():
-                connection.rollback()
+        with connection:
             try:
-                connection.exec_driver_sql("SET SESSION TRANSACTION READ WRITE")
-                connection.commit()
-            finally:
-                connection.close()
+                with read_snapshot(connection) as snapshot:
+                    yield snapshot
+            except OperationalError as exc:
+                raise KnowledgeStorageError("knowledge_database_unavailable") from exc
+            except SQLAlchemyError as exc:
+                raise KnowledgeStorageError(
+                    f"knowledge_read_failed:{type(exc).__name__}"
+                ) from exc
 
     @staticmethod
     def _row_to_document(row) -> KnowledgeDocument:

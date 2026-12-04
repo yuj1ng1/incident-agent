@@ -1,10 +1,12 @@
 """Database URL resolution and process-wide SQLAlchemy engine pool."""
+from collections.abc import Iterator
+from contextlib import contextmanager
 import os
 import socket
 
 from sqlalchemy import create_engine
-from sqlalchemy.engine import Engine, make_url
-from sqlalchemy.exc import ArgumentError
+from sqlalchemy.engine import Connection, Engine, make_url
+from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 from sqlalchemy.pool import NullPool
 
 DATABASE_URL_ENV = "INCIDENT_AGENT_DATABASE_URL"
@@ -66,6 +68,23 @@ def get_engine(url=None, *, pooled=True):
         )
         _engines[resolved] = engine
     return engine
+
+
+@contextmanager
+def read_snapshot(connection: Connection) -> Iterator[Connection]:
+    """Use read-only repeatable read for one transaction on a shared connection."""
+    with connection.begin():
+        try:
+            connection.exec_driver_sql(
+                "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+            )
+            # Consume the options even if the caller issues no SELECT.
+            connection.exec_driver_sql("START TRANSACTION")
+        except SQLAlchemyError:
+            # A failed START could leave next-transaction options on the connection.
+            connection.invalidate()
+            raise
+        yield connection
 
 
 def dispose_engines():
