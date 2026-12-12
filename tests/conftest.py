@@ -111,6 +111,18 @@ def cleanup_test_databases(isolated_default_database):
     drop_test_databases()
 
 
+def pytest_collection_modifyitems(items):
+    """Run shared-DB digest-completeness checks before per-test schemas fill
+    MySQL's fixed-size performance_schema.events_statements_summary_by_digest."""
+    early = [
+        item for item in items
+        if Path(str(item.path)).name == "test_shared_db_load.py"
+    ]
+    if early and len(early) < len(items):
+        early_ids = {id(item) for item in early}
+        items[:] = early + [item for item in items if id(item) not in early_ids]
+
+
 def pytest_unconfigure(config):
     logging.shutdown()
     _logs.cleanup()

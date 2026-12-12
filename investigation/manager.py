@@ -740,10 +740,17 @@ class InvestigationManager:
                     if current.state_version != session.state_version:
                         self.store.event(db, session_id, "incident_projection_superseded")
                         return
-                    shared_db = db if self.incident_store.engine is self.store.engine else None
-                    outcome = self.incident_store.apply_runtime_projection(
-                        session, checkpoint, db=shared_db,
-                    )
+                    if self.incident_store.engine is self.store.engine:
+                        outcome = self.incident_store.apply_runtime_projection(
+                            session,
+                            checkpoint,
+                            db=db,
+                        )
+                    else:
+                        outcome = self.incident_store.apply_runtime_projection(
+                            session,
+                            checkpoint,
+                        )
                 if not isinstance(outcome, RuntimeProjectionResult):
                     raise RuntimeIntegrityError("unconfirmed_incident_projection")
                 if outcome == RuntimeProjectionResult.MISSING:

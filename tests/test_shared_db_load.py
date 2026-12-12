@@ -101,9 +101,20 @@ def test_mixed_shared_mysql_load_and_trace(tmp_path):
     assert checked.real_model_requests == 0
     assert checked.dataset["corpus"]["documents"] == 16
     assert checked.dataset["corpus"]["published_chunks"] > 0
-    assert run.passed, (run.invariants, {
-        key: stats.error_categories for key, stats in run.operations.items() if stats.failures
-    }, list(run.mysql["explain"]))
+    assert run.passed, (
+        run.invariants,
+        {
+            key: stats.error_categories
+            for key, stats in run.operations.items()
+            if stats.failures
+        },
+        {
+            "statement_statistics_complete": run.mysql["statement_statistics_complete"],
+            "digest_lost_delta": run.mysql["delta"]["Performance_schema_digest_lost"],
+            "statement_count": run.mysql["statements"]["statement_count"],
+        },
+        list(run.mysql["explain"]),
+    )
     assert run.invariants["sse_reconnects"] == compact.human_sessions
     assert run.mysql["statement_statistics_complete"]
     assert run.mysql["delta"]["Performance_schema_digest_lost"] == 0
