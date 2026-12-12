@@ -36,7 +36,13 @@ def wait_for(description, check, *, timeout=120):
     raise RuntimeError(description + "_timed_out")
 
 
-def run(project, web_port, order_port):
+def run(
+    project,
+    web_port,
+    order_port,
+    *,
+    require_runbook=False,
+):
     def compose(*arguments, capture=False, regression=False):
         return subprocess.run(
             ["docker", "compose", "--project-name", project, *arguments],
@@ -82,6 +88,33 @@ def run(project, web_port, order_port):
     if not version(False) or not api("/readyz"):
         raise RuntimeError("healthy_demo_required")
 
+    if require_runbook:
+        compose(
+            "exec", "-T", "monitor", "python", "-c",
+            "import os; raise SystemExit(int("
+            "os.getenv('INCIDENT_AGENT_MODEL_MODE') != 'demo_replay' "
+            "or bool(os.getenv('DEEPSEEK_API_KEY'))))",
+        )
+        documents = api("/api/knowledge/documents?service=order-service&status=published")
+        if not documents or not documents["items"]:
+            raise RuntimeError("import_published_order_runbooks_first")
+
+    def confirmed_citation(detail, answer):
+        for hit in detail["runbook_citations"]:
+            if hit["service"] != "order-service" or hit["citation"] not in answer:
+                continue
+            version_path = (
+                f"/api/knowledge/documents/{hit['document_id']}"
+                f"/versions/{hit['version_id']}"
+            )
+            document = api(version_path)
+            if document and document["status"] == "published" and any(
+                all(chunk[key] == hit[key] for key in ("chunk_id", "start_line", "end_line"))
+                for chunk in document["chunks"]
+            ):
+                return hit["citation"]
+        raise RuntimeError("published_runbook_citation_missing")
+
     def postgres_scraped():
         body = json.loads(compose(
             "exec", "-T", "prometheus", "wget", "-q", "-O", "-",
@@ -122,7 +155,7 @@ def run(project, web_port, order_port):
                 answer = (detail or {}).get("investigation_result") or {}
                 if "Prometheus 查询时" not in answer.get("answer", "") or "日志包含订单应用异常" not in answer["answer"]:
                     continue
-                return {
+                evidence = {
                     "incident": item["incident_id"],
                     "session": session["session_id"],
                     "alert": "HighHttp5xxRate",
@@ -132,6 +165,11 @@ def run(project, web_port, order_port):
                     "application_error_logs": len(error_logs),
                     "window": signals["window"],
                 }
+                if require_runbook:
+                    if detail["origin_status"] != "demo_replay":
+                        raise RuntimeError("offline_demo_required")
+                    evidence["citation"] = confirmed_citation(detail, answer["answer"])
+                return evidence
         return None
 
     try:
@@ -145,7 +183,8 @@ def run(project, web_port, order_port):
     def business_recovery():
         traffic(200)
         item = api("/api/incidents/" + evidence["incident"])
-        if item and item["recovery_verification"]["status"] == "verified":
+        if (item and item["alert_state"] == "cleared"
+                and item["recovery_verification"]["status"] == "verified"):
             return item
         return None
 
@@ -161,6 +200,7 @@ def run(project, web_port, order_port):
     if not session or session != before_restart or incident != recovered:
         raise RuntimeError("persisted_records_not_recovered")
     return evidence | {
+        "alert_state": incident["alert_state"],
         "business_recovery": incident["recovery_verification"]["status"],
         "business_http_status": incident["recovery_verification"]["last_http_status"],
         "recovery_verified_at": incident["recovery_verification"]["verified_at"],
@@ -174,5 +214,15 @@ if __name__ == "__main__":
     parser.add_argument("--project", default="incident-agent-demo")
     parser.add_argument("--web-port", type=int, default=8088)
     parser.add_argument("--order-port", type=int, default=18001)
+    parser.add_argument(
+        "--require-runbook", action="store_true",
+        help="要求无密钥回放，并核对回答中的手册引用与已发布切片",
+    )
     args = parser.parse_args()
-    print(json.dumps(run(args.project, args.web_port, args.order_port), ensure_ascii=False))
+    result = run(
+        args.project,
+        args.web_port,
+        args.order_port,
+        require_runbook=args.require_runbook,
+    )
+    print(json.dumps(result, ensure_ascii=False))

@@ -4,46 +4,110 @@
 
 [![Runtime regression](https://github.com/yuj1ng1/incident-agent/actions/workflows/runtime-tests.yml/badge.svg?branch=main)](https://github.com/yuj1ng1/incident-agent/actions/workflows/runtime-tests.yml)
 
-[无密钥演示](#compose-演示) · [架构与模块](#调查流程) · [检索评测](docs/STAGE2_KNOWLEDGE_ACCEPTANCE_2026-11-21_14-38-26.md)
+[无密钥演示](#compose-演示) · [系统架构](#调查流程) · [历史评测](#历史评测摘要) · [评测与压测复跑](docs/STAGE4_DELIVERY_AND_REPRODUCIBILITY_2026-12-12_10-36-20.md) · [只读 MCP](#stdio-只读-mcp)
 
-**订单服务 HTTP 5xx 演练。** 2026-11-23 在隔离环境完成一次真实 DeepSeek 调查，共 6 轮模型请求、13 次工具执行。结论引用已发布手册的具体版本和行号，业务恢复由独立订单查询验证。 [真实模型验收](docs/STAGE2_REAL_MODEL_ACCEPTANCE_2026-11-23_14-33-46.md) · [手册原文高亮](docs/assets/stage2-tool-scope-20261122-r1/version-highlight.png)
-
-<img src="docs/assets/stage2-tool-scope-20261122-r1/session-detail.png" alt="调查工作台展示订单服务的模型轮次、工具预算和待复核结论" width="760">
+**订单服务 HTTP 5xx 演练**从真实告警开始。默认演示使用 Mock 脚本回放，查询真实的本地指标、日志与手册。2026-11-23 的[单次真实 DeepSeek 联调](docs/STAGE2_REAL_MODEL_ACCEPTANCE_2026-11-23_14-33-46.md)另有记录，共 6 轮请求、13 次工具执行和 1 条有效内联引用。真人审批未验收。
 
 ## Compose 演示
 
-在项目根目录使用 Docker Compose V2 启动 Linux 容器，验收脚本使用 Python 3.12。
+在含本次交付代码的干净目录打开 PowerShell 7。准备 Docker Linux 容器和支持 `--wait` 的 Compose。无需创建 `.env`。确认以下网段和回环端口未占用，记下随机项目名。
 
 ```powershell
-docker compose up --build -d --wait --wait-timeout 180
-python scripts/stage1_demo_acceptance.py
+$p = 'ia43-' + [guid]::NewGuid().ToString('N').Substring(0,10)
+$env:COMPOSE_DISABLE_ENV_FILE = '1'
+$env:INCIDENT_DEMO_MODEL_MODE = 'demo_replay'
+$env:INCIDENT_DEMO_DEEPSEEK_API_KEY = ''
+$env:INCIDENT_DEMO_REGRESSION = 'false'
+$env:INCIDENT_DEMO_SUBNET = '172.30.193.0/24'
+$env:INCIDENT_DEMO_ORDER_IP = '172.30.193.10'
+$env:INCIDENT_DEMO_WEB_PORT = '24843'
+$env:INCIDENT_DEMO_ORDER_PORT = '24844'
+$p
+docker compose -p $p up --build -d --wait --wait-timeout 240
+if ($LASTEXITCODE -ne 0) { throw 'Check this Compose project before continuing' }
+Invoke-RestMethod http://127.0.0.1:24843/readyz
+docker compose -p $p exec -T api python -c "from knowledge.evaluator import main; main()" --split all
 ```
 
-打开 [调查工作台](http://127.0.0.1:8088)，查看告警窗口的指标曲线和日志。演示默认使用无密钥模型回放，实际运行订单服务、PostgreSQL、Prometheus、Loki、Alloy 和 MySQL。验收脚本在本地演示栈触发订单 5xx 并验证业务恢复，随后重启该栈的 MySQL，核对事件和调查能否回读。
+打开[调查工作台](http://127.0.0.1:24843)，确认知识库中有 16 份手册。使用 Python 3.12 执行以下可选演练。它会在**该隔离项目**内开启并恢复订单故障，校验告警、指标、日志、回答引用和订单查询，再重启该项目内的 MySQL 核对持久化记录。请保留终端至执行完成。
 
-[部署与停止](docs/STAGE1_DEPLOYMENT_GUIDE_2026-11-21_10-31-39.md) · [第一阶段验收](docs/STAGE1_ACCEPTANCE_2026-11-15_14-50-13.md) · [P95 补测](docs/STAGE1_REPAIR_AND_DEMO_ACCEPTANCE_2026-11-21_11-29-58.md)
+```powershell
+python -B scripts/stage1_demo_acceptance.py --project $p --web-port 24843 --order-port 24844 --require-runbook
+```
+
+进入 Sessions，点击手册引用，查看[对应的原文行](docs/assets/stage2-tool-scope-20261122-r1/version-highlight.png)。确认 `alert_state=cleared`、`business_recovery=verified` 和 `fault_flag_restored=true`。只停止服务并保留卷可用 `docker compose -p $p down`。删除本轮演示数据用 `docker compose -p $p down -v`。中断恢复、清理和各步预期结果见[第三方复现指南](docs/STAGE4_DELIVERY_AND_REPRODUCIBILITY_2026-12-12_10-36-20.md)。
 
 ## 调查流程
 
-`IncidentMonitor → InvestigationManager → Scheduler/Worker → Agent → ToolManager`
+```mermaid
+flowchart TB
+    App["订单服务与 PostgreSQL"] -->|"指标与 Exporter"| Prom["Prometheus"]
+    App -->|"应用日志"| Logs["Alloy → Loki"]
+    Prom -->|"告警快照"| Monitor["IncidentMonitor"]
+    Monitor -->|"触发调查"| Runtime["InvestigationManager / Scheduler / Worker"]
+    Runtime -->|"预算与 Checkpoint"| Agent["Agent 与模型或离线脚本"]
+    Agent --> Tools["ToolManager 权限校验"]
+    Tools --> RAG["Runbook RAG 与 RRF 融合"]
+    Tools --> Evidence["指标、日志与健康取证"]
+    Logs -.-> Evidence
+    Prom -.-> Evidence
+    MCP["stdio MCP 只读白名单"] -->|"仅区间指标和健康"| Evidence
+    Runtime -->|"Session 与持久化事件"| DB[("平台 MySQL")]
+    RAG -->|"已发布手册与切片"| DB
+    Monitor -->|"告警解除后"| Recovery["独立订单查询验证"]
+    Recovery -->|"业务验证记录"| DB
+    DB --> API["FastAPI"]
+    History["只读评测快照"] --> API
+    API -->|"JSON 与 SSE"| UI["React 工作台"]
+    UI -->|"授权调查与回复"| Inbox["Runtime 人工命令队列"]
+    UI -->|"提案与审批权限"| Approval["Remediation 独立审批"]
+    Approval -->|"执行前复核"| Audit["受控执行、验证与审计"]
+    classDef primary fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef boundary fill:#fffbeb,stroke:#d97706,color:#78350f
+    class Runtime,Tools,API,UI,DB primary
+    class MCP,Recovery,Approval,Audit boundary
+```
 
-Runtime 管理调查状态、Checkpoint、预算和证据归档。Agent 构建模型请求并解析工具调用和结论。FastAPI 和 React 工作台提供调查详情、手册原文、业务恢复记录和审批入口。 [模块说明](#当前内容)
+Runtime 管理 Session、Checkpoint、预算和证据。手册为排查线索，当前状态依赖实测。人工回复只进入调查，正式处置仍需独立审批。业务恢复以独立验证记录为准。[模块说明](#当前内容)
+
+## 历史评测摘要
+
+打开[只读归档](http://127.0.0.1:24843/evaluations)，也可查询 `GET /api/evaluations` 和 `GET /api/evaluations/{evaluation_id}`。三组历史快照均为 0 次真实模型请求。
+
+| 归档 | 样本与口径 | 历史结果 |
+| --- | --- | --- |
+| [检索](http://127.0.0.1:24843/evaluations/stage2_retrieval_v1) | 16 份手册，30 条查询，真实隔离 MySQL 与离线向量 | 混合检索 Recall@5 为 25/25，MRR 0.940，P95 20.87 ms |
+| [诊断](http://127.0.0.1:24843/evaluations/m4_1_v1) | 8 案各跑两组，Mock 决策，实际检索和持久化 | 两组根因均 5/5、保留待核实均 3/3。启用 RAG 后有效引用 6/6，未启用组 0/0 不适用 |
+| [共享库负载](http://127.0.0.1:24843/evaluations/m4_2_load_v1) | 低中高两阶段共 4,868 条操作观测 | 自然死锁 3/4/11 → 0/0/0，After 1,003 条 SSE 事件无丢重，高档慢查询增至 41 |
+
+[从空库复跑诊断和负载](docs/STAGE4_DELIVERY_AND_REPRODUCIBILITY_2026-12-12_10-36-20.md)使用独立实例。M4.1 容器入口为 `python -m evaluation`。M4.2 在带 Git 元数据的检出中运行 `python -m evaluation.load_test`。两个命令均要求专用的非 3306 回环数据库和新输出文件。
+
+## stdio 只读 MCP
+
+将 MCP 客户端的工作目录设为项目根目录。在演示栈启动期间，配置程序 `docker`，参数依次为 `compose`、`-p`、实际项目名、`exec`、`-T`、`api`、`python`、`-m`、`mcp_server`。客户端通过标准输入输出完成初始化、发现和调用。命令行等价入口如下。
+
+```powershell
+docker compose -p $p exec -T api python -m mcp_server
+```
+
+Windows 客户端如果过滤子进程环境，需允许 Docker CLI 读取 `ProgramFiles`，否则可能找不到 Compose 插件。本地已配置端点的独立环境可直接用 `python -m mcp_server`。默认服务为 `order-service` 和 `order-db`。可调用 `check_service_health` 或 `query_metric_range`，参数遵循客户端发现的 Schema。`no_data` 表示缺少观测。服务端不提供审批、执行和任意查询接口。[配置与客户端验收](docs/STAGE3_M3_3_MCP_ACCEPTANCE_2026-12-02_18-48-27.md)
+
+## 分阶段验收
+
+- 阶段 1 · [部署与迁移](docs/STAGE1_ACCEPTANCE_2026-11-15_14-50-13.md) · [部署手册](docs/STAGE1_DEPLOYMENT_GUIDE_2026-11-21_10-31-39.md) · [P95 补测](docs/STAGE1_REPAIR_AND_DEMO_ACCEPTANCE_2026-11-21_11-29-58.md)
+- 阶段 2 · [知识库与检索](docs/STAGE2_KNOWLEDGE_ACCEPTANCE_2026-11-21_14-38-26.md) · [单次模型联调](docs/STAGE2_REAL_MODEL_ACCEPTANCE_2026-11-23_14-33-46.md)
+- 阶段 3 · [SSE 与人工调查](docs/STAGE3_M3_2_WORKBENCH_ACCEPTANCE_2026-12-01_16-34-32.md) · [只读 MCP](docs/STAGE3_M3_3_MCP_ACCEPTANCE_2026-12-02_18-48-27.md)
+- 阶段 4 · [M4.1 诊断](docs/STAGE4_M4_1_EVALUATION_BASELINE_2026-12-03_17-06-41.md) · [M4.2 负载](docs/STAGE4_M4_2_SHARED_DB_LOAD_2026-12-04_15-57-47.md) · [M4.3 总交付与复现](docs/STAGE4_DELIVERY_AND_REPRODUCIBILITY_2026-12-12_10-36-20.md)
 
 ## 运行环境与结果查询
 
-项目要求 Pydantic 2；默认 Conda base 的 Pydantic 1 无法导入 `field_validator`。
-已验证环境为 `agentlearn`：Python 3.12.14、Pydantic 2.13.5、OpenAI SDK 3.14.0。
-在 PowerShell 中先进入项目目录，再显式选择解释器：
+宿主命令使用 Python 3.12 与 Pydantic 2。建议新建虚拟环境，多套 Python 并存时先用 `python -c "import sys; print(sys.executable)"` 确认解释器。以下命令在项目根目录执行。生产依赖使用 `requirements.lock.txt`，测试依赖锁包含生产依赖与 pytest。
 
 ```powershell
-Set-Location 'D:\Incident Agent'
-& 'D:\conda\envs\agentlearn\python.exe' -B main.py
-& 'D:\conda\envs\agentlearn\python.exe' -B -m pytest tests -q --disable-warnings
+python -m pip install -r requirements-test.lock.txt
+python -m pip check
 ```
 
-也可先 `conda activate agentlearn`。在新的 Python 3.12 环境中使用
-`python -m pip install -r requirements.lock.txt` 安装生产固定依赖；测试环境使用
-`python -m pip install -r requirements-test.lock.txt`，其中包含生产依赖及 pytest。
 锁文件不导出 Conda 中的无关包。一般生产依赖声明仍在 `requirements.txt`。
 `.github/workflows/runtime-tests.yml` 定义 Linux 全量回归、Windows 专项和前端检查，测试不需要真实密钥。
 
@@ -56,11 +120,11 @@ Runtime 保存结果后，终端显示 `[Investigation Completed]` 和完整回�
 终端故障不影响结果保存，CLI 可随时主动查询历史结果：
 
 ```powershell
-& 'D:\conda\envs\agentlearn\python.exe' -B runtime_cli.py list-sessions
-& 'D:\conda\envs\agentlearn\python.exe' -B runtime_cli.py show-session ses-替换为真实ID
-& 'D:\conda\envs\agentlearn\python.exe' -B runtime_cli.py show-incident inc-替换为真实ID
-& 'D:\conda\envs\agentlearn\python.exe' -B runtime_cli.py list-human-requests
-& 'D:\conda\envs\agentlearn\python.exe' -B runtime_cli.py answer-human-request ses-替换为真实ID --request-id req-替换为真实ID --actor 本地操作员 --text '回答内容'
+python -B runtime_cli.py list-sessions
+python -B runtime_cli.py show-session ses-替换为真实ID
+python -B runtime_cli.py show-incident inc-替换为真实ID
+python -B runtime_cli.py list-human-requests
+python -B runtime_cli.py answer-human-request ses-替换为真实ID --request-id req-替换为真实ID --actor 本地操作员 --text '回答内容'
 ```
 
 `show-session` 包含 `investigation_result.answer`、Session 计数、Incident 累计预算、
@@ -89,9 +153,11 @@ Runtime 保存结果后，终端显示 `[Investigation Completed]` 和完整回�
 - `model_client/`：单次模型请求；重试及累计预算由 Runtime 控制。
 - `tests/`：隔离回归测试，覆盖生命周期、证据、预算、HITL、审批和跨进程恢复。
 
-## 环境配置
+## 独立部署与真实模型配置
 
-依赖列在 `requirements.txt` 中，包括 OpenAI SDK、python-dotenv、Pydantic 2 和 requests。请使用 Python 3.10 或以上版本及兼容依赖；本次验证环境为 Python 3.12、Pydantic 2。
+以下仅用于自行部署，需单独授权模型预算并核对目标库。无密钥 Compose 演示和离线评测可跳过本节。
+
+依赖列在 `requirements.txt` 中，包括 OpenAI SDK、python-dotenv、Pydantic 2 和 requests。使用 Python 3.12 和固定依赖。
 
 在项目根目录安装依赖，将 `.env.example` 复制为 `.env` 并填写 `DEEPSEEK_API_KEY`。服务地址和模型名称在 `config.py` 中配置。
 
@@ -99,14 +165,14 @@ Runtime 使用 MySQL 8.4 作为权威存储。先创建数据库和最小权限�
 `INCIDENT_AGENT_DATABASE_URL`，再执行迁移（连接串中的密码不要提交到 Git）：
 
 ```powershell
-$env:INCIDENT_AGENT_DATABASE_URL = 'mysql+pymysql://incident_agent:CHANGE_ME@127.0.0.1:3306/incident_agent?charset=utf8mb4'
+$env:INCIDENT_AGENT_DATABASE_URL = 'mysql+pymysql://incident_agent:CHANGE_ME@127.0.0.1:13308/incident_agent?charset=utf8mb4'
 python -m alembic upgrade head
 ```
 
 默认连接 Prometheus `http://localhost:9090`、Loki `http://localhost:3100` 和 order-service `http://localhost:8001`。告警解析要求 firing alert 的 labels 包含 service、metric、severity，annotations 包含 threshold，value 能转换为数值。
 
 ```powershell
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.lock.txt
 if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 # 编辑 .env 填写密钥，启动所需服务后运行：
 python main.py
@@ -174,7 +240,7 @@ API 依据：[commit](https://docs.github.com/en/rest/commits/commits#get-a-comm
 Prompt 区分提交存在、实例版本自报、进程启动、代码修改、源码存在和路径实际执行。
 代码引入条件与运行时触发条件必须分开；13 次工具预算、7 轮和每轮剩余次数提示保留。
 
-回归测试：`& 'D:\conda\envs\agentlearn\python.exe' -B -m unittest discover -s tests -v`。
+运行方式见[回归验证](#回归验证)。
 
 ## 多信号告警升级
 
@@ -195,13 +261,13 @@ API 与前端独立启动；页面和 API 都不会启动第二份 Worker。
 在项目根目录的第一个终端启动 API：
 
 ```powershell
-& 'D:\conda\envs\agentlearn\python.exe' -B -m web_api
+python -B -m web_api
 ```
 
 在第二个终端启动前端：
 
 ```powershell
-Set-Location 'D:\Incident Agent\frontend'
+Set-Location frontend
 npm ci
 npm run dev
 ```

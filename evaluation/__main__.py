@@ -39,6 +39,10 @@ def main(argv=None):
     )
     parser.add_argument("--dataset", type=Path, help="frozen diagnosis dataset JSON")
     parser.add_argument(
+        "--compare", type=Path,
+        help="verify the v1 digests and compare replay content excluding Git and timings",
+    )
+    parser.add_argument(
         "--allow-real-model", action="store_true",
         help="reserved opt-in; this release has no real model provider",
     )
@@ -63,9 +67,12 @@ def main(argv=None):
             from agent_logger.logger_config import logger
             from db.config import dispose_engines
             from evaluation.cases import DEFAULT_DATASET
-            from evaluation.runner import run_evaluation
+            from evaluation.runner import replay_content_sha256, run_evaluation
 
             try:
+                if args.compare:
+                    baseline = json.loads(args.compare.read_text(encoding="utf-8"))
+                    expected = replay_content_sha256(baseline)
                 summary = run_evaluation(
                     database_url,
                     profiles=tuple(PROFILES[name] for name in selection),
@@ -86,6 +93,11 @@ def main(argv=None):
         f"{len(summary['groups'])} groups, real_model_requests=0, "
         f"replay_sha256={summary['replay_sha256']}"
     )
+    if args.compare:
+        actual = replay_content_sha256(summary)
+        print(f"content_sha256={actual}, baseline_content_sha256={expected}")
+        if actual != expected:
+            parser.error("replay content differs from baseline")
     return 0
 
 

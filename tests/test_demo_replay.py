@@ -55,3 +55,26 @@ def test_replay_retains_missing_evidence_in_the_final_answer():
     assert "没有返回可用" in response.output_text
     assert "未取得可用" in response.output_text
     assert "根因仍待核实" in response.output_text
+
+
+@pytest.mark.parametrize("status", ["ok", "no_data", "tool_error"])
+def test_replay_only_cites_a_successful_persisted_hit(status):
+    demo = DemoReplay()
+    tools = [
+        {"name": name} for name in ("query_metrics", "query_logs", "search_runbooks")
+    ]
+    first = demo.create(model="demo", input=[], instructions="", tools=tools)
+    call = first.output[-1]
+    assert call.name == "search_runbooks"
+    assert json.loads(call.arguments)["service"] == "order-service"
+    citation = "order-service-high-http-5xx@ver-example#L11-L18"
+    history = [{
+        "role": "user",
+        "content": json.dumps({"recent_function_call_results": [{
+            "call_id": call.call_id,
+            "result": {"status": status, "hits": [{"citation": citation}]},
+        }]}),
+    }]
+    final = demo.create(model="demo", input=history, instructions="", tools=[])
+    assert (citation in final.output_text) == (status == "ok")
+    assert "根因仍待核实" in final.output_text

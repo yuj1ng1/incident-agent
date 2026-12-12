@@ -28,6 +28,54 @@ class Health(PublicModel):
     read_only: bool = True
 
 
+class EvaluationScope(PublicModel):
+    mock: bool
+    real_local_services: bool
+    real_model: bool
+    human_approval: bool
+
+
+class EvaluationMetric(PublicModel):
+    label: str
+    value: str
+
+
+class EvaluationSummary(PublicModel):
+    evaluation_id: str
+    kind: Literal["diagnosis", "load", "retrieval"]
+    title: str
+    version: int
+    dataset_version: str
+    sample_count: int
+    sample_unit: str
+    execution_mode: Literal["offline_replay", "local_load", "local_retrieval"]
+    real_model_requests: int
+    git_sha: str
+    sha256: str
+    metrics: list[EvaluationMetric]
+    verified_scopes: list[Literal["mock", "real_local_services", "real_model", "human_approval"]]
+
+
+class EvaluationList(PublicModel):
+    items: list[EvaluationSummary]
+
+
+class EvaluationTable(PublicModel):
+    title: str
+    columns: list[str]
+    rows: list[list[str | int | float]]
+
+
+class EvaluationDetail(EvaluationSummary):
+    validation_scope: EvaluationScope
+    scope_note: str
+    tables: list[EvaluationTable]
+    samples: EvaluationTable
+    methodology: list[str]
+    known_limitations: list[str]
+    source_report: str
+
+
 SignalStatus = Literal["ok", "no_data", "error"]
 OriginStatus = Literal["demo_replay", "synthetic", "unconfirmed"]
 SignalMetric = Literal[

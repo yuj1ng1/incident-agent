@@ -24,6 +24,8 @@ const errorMessages: Record<number, string> = {
 };
 
 const operationErrors: Record<string, string> = {
+  evaluation_not_found: '未找到评测快照，请核对评测 ID 和镜像中的归档文件。',
+  evaluation_snapshot_invalid: '评测快照读取或完整性校验失败，请核对归档文件。',
   store_busy: '存储正在处理其他请求，请稍后刷新核查。',
   write_auth_not_configured: '后端尚未配置操作授权，写操作已关闭。',
   operator_permission_denied: '当前身份没有此操作的权限。',
@@ -147,6 +149,9 @@ async function requestJson<T>(path: string, signal: AbortSignal, token?: string,
     try { data = await response.json(); } catch { throw new ApiError('API 返回的 JSON 无法解析。'); }
     if (!data || typeof data !== 'object') throw new ApiError('API 响应格式不正确。');
     const routePath = path.split('?')[0];
+    if (routePath === '/api/evaluations' && !Array.isArray((data as { items?: unknown }).items)) {
+      throw new ApiError('评测列表响应格式不正确。');
+    }
     if (body === undefined && ['/api/incidents', '/api/sessions', '/api/remediations', '/api/knowledge/documents'].includes(routePath)) {
       const page = data as Record<string, unknown>;
       if (!Array.isArray(page.items) || typeof page.has_more !== 'boolean'

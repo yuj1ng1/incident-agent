@@ -297,6 +297,18 @@ def _git_identity():
     }
 
 
+def replay_content_sha256(summary: dict) -> str:
+    """Verify the v1 digest first, then compare across different checkouts."""
+    stable = {
+        key: value for key, value in summary.items()
+        if key not in {"wall_time", "replay_sha256"}
+    }
+    if json_sha256(stable) != summary["replay_sha256"]:
+        raise ValueError("replay_sha256 mismatch")
+    del stable["git_sha"], stable["git_worktree_dirty"]
+    return json_sha256(stable)
+
+
 def run_evaluation(
     database_url: str,
     *,
@@ -310,7 +322,12 @@ def run_evaluation(
         raise ValueError("comparison profiles must be nonempty and unique")
     corpus = load_corpus_documents(CORPUS_DIR)
     catalog = _check_inputs(dataset, corpus)
-    provenance = _git_identity()
+    # Exports and the agent image have no VCS metadata. Keep this explicit
+    # instead of inheriting the baseline's identity or a parent repository.
+    provenance = _git_identity() if (ROOT / ".git").exists() else {
+        "git_sha": None,
+        "git_worktree_dirty": None,
+    }
     groups = []
     durations = []
 

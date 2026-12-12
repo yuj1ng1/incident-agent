@@ -14,6 +14,24 @@
 !agent_logger/**/*.py
 !clients/**/*.py
 !db/**/*.py
+!evaluation/**/*.py
+!evaluation/baselines/*.json
+!evaluation/cases/*.json
+# Transitive imports of the frozen P6 replay and claim scoring code.
+!scripts/p61_collect_observations.py
+!scripts/p61_readonly_integration.py
+!scripts/p62a_business_baseline.py
+!scripts/p62a_verify_evidence.py
+!scripts/p62b_error_experiment.py
+!scripts/p62b_evidence.py
+!scripts/p63_evidence.py
+!scripts/p63_model_validation.py
+!scripts/p64_historical_acceptance.py
+!scripts/p65_answer_review.py
+!scripts/p65_claim_quality.py
+!scripts/p65_model_boundary.py
+!scripts/preflight_evidence_refs.py
+!scripts/preflight_real_model.py
 !investigation/**/*.py
 !knowledge/**/*.py
 !knowledge/corpus/*.md

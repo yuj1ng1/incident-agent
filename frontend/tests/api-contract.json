@@ -1,5 +1,11 @@
 {
   "responses": {
+    "/api/evaluations": {
+      "$ref": "#/components/schemas/EvaluationList"
+    },
+    "/api/evaluations/{evaluation_id}": {
+      "$ref": "#/components/schemas/EvaluationDetail"
+    },
     "/api/incidents": {
       "$ref": "#/components/schemas/IncidentPage"
     },
@@ -758,6 +764,348 @@
         "configuration_summary"
       ],
       "title": "DemoRecoveryView",
+      "type": "object"
+    },
+    "EvaluationDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "dataset_version": {
+          "title": "Dataset Version",
+          "type": "string"
+        },
+        "evaluation_id": {
+          "title": "Evaluation Id",
+          "type": "string"
+        },
+        "execution_mode": {
+          "enum": [
+            "offline_replay",
+            "local_load",
+            "local_retrieval"
+          ],
+          "title": "Execution Mode",
+          "type": "string"
+        },
+        "git_sha": {
+          "title": "Git Sha",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "diagnosis",
+            "load",
+            "retrieval"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "known_limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Known Limitations",
+          "type": "array"
+        },
+        "methodology": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Methodology",
+          "type": "array"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/components/schemas/EvaluationMetric"
+          },
+          "title": "Metrics",
+          "type": "array"
+        },
+        "real_model_requests": {
+          "title": "Real Model Requests",
+          "type": "integer"
+        },
+        "sample_count": {
+          "title": "Sample Count",
+          "type": "integer"
+        },
+        "sample_unit": {
+          "title": "Sample Unit",
+          "type": "string"
+        },
+        "samples": {
+          "$ref": "#/components/schemas/EvaluationTable"
+        },
+        "scope_note": {
+          "title": "Scope Note",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "source_report": {
+          "title": "Source Report",
+          "type": "string"
+        },
+        "tables": {
+          "items": {
+            "$ref": "#/components/schemas/EvaluationTable"
+          },
+          "title": "Tables",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "validation_scope": {
+          "$ref": "#/components/schemas/EvaluationScope"
+        },
+        "verified_scopes": {
+          "items": {
+            "enum": [
+              "mock",
+              "real_local_services",
+              "real_model",
+              "human_approval"
+            ],
+            "type": "string"
+          },
+          "title": "Verified Scopes",
+          "type": "array"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "evaluation_id",
+        "kind",
+        "title",
+        "version",
+        "dataset_version",
+        "sample_count",
+        "sample_unit",
+        "execution_mode",
+        "real_model_requests",
+        "git_sha",
+        "sha256",
+        "metrics",
+        "verified_scopes",
+        "validation_scope",
+        "scope_note",
+        "tables",
+        "samples",
+        "methodology",
+        "known_limitations",
+        "source_report"
+      ],
+      "title": "EvaluationDetail",
+      "type": "object"
+    },
+    "EvaluationList": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/components/schemas/EvaluationSummary"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "EvaluationList",
+      "type": "object"
+    },
+    "EvaluationMetric": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "title": "EvaluationMetric",
+      "type": "object"
+    },
+    "EvaluationScope": {
+      "additionalProperties": false,
+      "properties": {
+        "human_approval": {
+          "title": "Human Approval",
+          "type": "boolean"
+        },
+        "mock": {
+          "title": "Mock",
+          "type": "boolean"
+        },
+        "real_local_services": {
+          "title": "Real Local Services",
+          "type": "boolean"
+        },
+        "real_model": {
+          "title": "Real Model",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "mock",
+        "real_local_services",
+        "real_model",
+        "human_approval"
+      ],
+      "title": "EvaluationScope",
+      "type": "object"
+    },
+    "EvaluationSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "dataset_version": {
+          "title": "Dataset Version",
+          "type": "string"
+        },
+        "evaluation_id": {
+          "title": "Evaluation Id",
+          "type": "string"
+        },
+        "execution_mode": {
+          "enum": [
+            "offline_replay",
+            "local_load",
+            "local_retrieval"
+          ],
+          "title": "Execution Mode",
+          "type": "string"
+        },
+        "git_sha": {
+          "title": "Git Sha",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "diagnosis",
+            "load",
+            "retrieval"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/components/schemas/EvaluationMetric"
+          },
+          "title": "Metrics",
+          "type": "array"
+        },
+        "real_model_requests": {
+          "title": "Real Model Requests",
+          "type": "integer"
+        },
+        "sample_count": {
+          "title": "Sample Count",
+          "type": "integer"
+        },
+        "sample_unit": {
+          "title": "Sample Unit",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "verified_scopes": {
+          "items": {
+            "enum": [
+              "mock",
+              "real_local_services",
+              "real_model",
+              "human_approval"
+            ],
+            "type": "string"
+          },
+          "title": "Verified Scopes",
+          "type": "array"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "evaluation_id",
+        "kind",
+        "title",
+        "version",
+        "dataset_version",
+        "sample_count",
+        "sample_unit",
+        "execution_mode",
+        "real_model_requests",
+        "git_sha",
+        "sha256",
+        "metrics",
+        "verified_scopes"
+      ],
+      "title": "EvaluationSummary",
+      "type": "object"
+    },
+    "EvaluationTable": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Columns",
+          "type": "array"
+        },
+        "rows": {
+          "items": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "columns",
+        "rows"
+      ],
+      "title": "EvaluationTable",
       "type": "object"
     },
     "HumanAnswerReceipt": {
@@ -3626,6 +3974,16 @@
     }
   },
   "serialization": {
+    "/api/evaluations": {
+      "exclude_defaults": false,
+      "exclude_none": false,
+      "exclude_unset": false
+    },
+    "/api/evaluations/{evaluation_id}": {
+      "exclude_defaults": false,
+      "exclude_none": false,
+      "exclude_unset": false
+    },
     "/api/incidents": {
       "exclude_defaults": false,
       "exclude_none": false,

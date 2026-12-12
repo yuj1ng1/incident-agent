@@ -9,6 +9,8 @@ COPY agent agent
 COPY agent_logger agent_logger
 COPY clients clients
 COPY db db
+COPY evaluation evaluation
+COPY scripts scripts
 COPY investigation investigation
 COPY knowledge knowledge
 COPY mcp_server mcp_server

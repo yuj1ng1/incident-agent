@@ -25,6 +25,7 @@ from remediation.executor import ActionExecutor
 from remediation.state import RemediationError
 from remediation.store import RemediationStore, StoreError
 from web_api.auth import LOCAL_ORIGINS, Operator, WebAuthorization
+from web_api.evaluation_views import evaluation_detail, evaluation_list
 from web_api.knowledge_views import (
     KnowledgeViews,
     extract_session_runbook_citations,
@@ -37,6 +38,8 @@ from web_api.sse import SessionStreamManager
 from web_api.schemas import (
     AnswerHumanRequest,
     CompensationRequest,
+    EvaluationDetail,
+    EvaluationList,
     Health,
     HumanAnswerReceipt,
     IncidentDetail,
@@ -236,6 +239,14 @@ def create_app(
                 reason = "store_unavailable"
             raise HTTPException(503, detail=reason) from None
         return healthz()
+
+    @app.get("/api/evaluations", response_model=EvaluationList)
+    def list_evaluations():
+        return evaluation_list()
+
+    @app.get("/api/evaluations/{evaluation_id}", response_model=EvaluationDetail)
+    def get_evaluation(evaluation_id: str):
+        return evaluation_detail(evaluation_id)
 
     @app.get("/api/operator", response_model=OperatorView)
     def operator_identity(request: Request):

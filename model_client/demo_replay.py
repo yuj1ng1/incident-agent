@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from openai.types.responses import Response
 
-CALL_IDS = {"demo-rate", "demo-logs"}
+CALL_IDS = {"demo-rate", "demo-logs", "demo-runbook"}
 
 
 def replay_outputs(history):
@@ -49,6 +49,11 @@ class DemoReplay:
                     "end": now.isoformat(),
                 }),
             ]
+            if "search_runbooks" in names:
+                plan.append(("demo-runbook", "search_runbooks", {
+                    "query": "order-service HighHttp5xxRate HTTP 5xx 应用异常",
+                    "limit": 1,
+                }))
             output = [{
                 "id": "fc-" + call_id,
                 "type": "function_call",
@@ -71,6 +76,16 @@ class DemoReplay:
                 )
             else:
                 log_text = "Loki 本轮未取得可用的订单日志。"
+            reference = ""
+            if "demo-runbook" in outputs:
+                result = outputs["demo-runbook"]
+                hits = result.get("hits") or []
+                if result.get("status") == "ok" and hits and hits[0].get("citation"):
+                    reference = f"排查参考 {hits[0]['citation']}（仅作线索）。"
+                elif result.get("status") == "no_data":
+                    reference = "本轮手册检索无匹配。"
+                else:
+                    reference = "本轮未取得可用的手册引用。"
             output = [{
                 "type": "message",
                 "id": "msg-" + uuid4().hex,
@@ -78,7 +93,7 @@ class DemoReplay:
                 "status": "completed",
                 "content": [{
                     "type": "output_text",
-                    "text": f"演示回放。{rate_text}{log_text}根因仍待核实。",
+                    "text": f"演示回放。{rate_text}{log_text}{reference}根因仍待核实。",
                     "annotations": [],
                 }],
             }]

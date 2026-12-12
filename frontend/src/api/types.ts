@@ -396,3 +396,46 @@ export interface SessionStreamHeartbeat {
 export interface SessionStreamError {
   detail: 'store_unavailable' | 'store_read_failed';
 }
+
+export interface EvaluationScope {
+  mock: boolean;
+  real_local_services: boolean;
+  real_model: boolean;
+  human_approval: boolean;
+}
+
+export interface EvaluationSummary {
+  evaluation_id: string;
+  kind: 'diagnosis' | 'load' | 'retrieval';
+  title: string;
+  version: number;
+  dataset_version: string;
+  sample_count: number;
+  sample_unit: string;
+  execution_mode: 'offline_replay' | 'local_load' | 'local_retrieval';
+  real_model_requests: number;
+  git_sha: string;
+  sha256: string;
+  metrics: { label: string; value: string }[];
+  verified_scopes: (keyof EvaluationScope)[];
+}
+
+export interface EvaluationList {
+  items: EvaluationSummary[];
+}
+
+export interface EvaluationTable {
+  title: string;
+  columns: string[];
+  rows: (string | number)[][];
+}
+
+export interface EvaluationDetail extends EvaluationSummary {
+  validation_scope: EvaluationScope;
+  scope_note: string;
+  tables: EvaluationTable[];
+  samples: EvaluationTable;
+  methodology: string[];
+  known_limitations: string[];
+  source_report: string;
+}

@@ -10,13 +10,30 @@ from db.config import get_engine
 from evaluation import PROFILES
 from evaluation.__main__ import main
 from evaluation.cases import DEFAULT_DATASET, Dataset, load_dataset
-from evaluation.runner import isolated_database_url, run_evaluation
+from evaluation.runner import isolated_database_url, replay_content_sha256, run_evaluation
 from evaluation.scoring import check_citation, grade_case, persisted_runbook_hits
 from knowledge.models import KnowledgeNotFoundError, KnowledgeVersion
 from mysql_support import TEST_DATABASE_URL_ENV, runtime_database_url
 from mysql_support import test_database_url as mysql_test_url
 from scripts.p65_answer_review import COMPACT_SCHEMA_VERSION
 from scripts.preflight_evidence_refs import json_sha256
+
+
+def test_cross_checkout_comparison_keeps_original_integrity_checks():
+    path = DEFAULT_DATASET.parent.parent / "baselines" / "m4_1_v1.json"
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    digest = replay_content_sha256(summary)
+    stable = {
+        key: value for key, value in summary.items()
+        if key not in {"replay_sha256", "wall_time"}
+    }
+    stable.update(git_sha=None, git_worktree_dirty=None)
+    exported = stable | {"replay_sha256": json_sha256(stable)}
+    assert replay_content_sha256(exported) == digest
+    stable["groups"][0]["cases"][0]["outcome"] = "missed"
+    with pytest.raises(ValueError, match="replay_sha256 mismatch"):
+        replay_content_sha256(exported)
+    assert replay_content_sha256(stable | {"replay_sha256": json_sha256(stable)}) != digest
 
 
 def test_frozen_dataset_schema_and_content_hash(tmp_path):

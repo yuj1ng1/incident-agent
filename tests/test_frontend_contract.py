@@ -27,6 +27,20 @@ def test_frontend_sse_contract_matches_live_openapi_and_schemas():
     )
 
 
+def test_evaluation_contract_only_exposes_read_only_json_views():
+    contract = public_contract()
+    for path, schema in {
+        "/api/evaluations": "EvaluationList",
+        "/api/evaluations/{evaluation_id}": "EvaluationDetail",
+    }.items():
+        assert contract["responses"][path] == {"$ref": f"#/components/schemas/{schema}"}
+        assert path not in contract["writes"]
+        assert not any(contract["serialization"][path].values())
+    assert set(contract["schemas"]["EvaluationScope"]["required"]) == {
+        "mock", "real_local_services", "real_model", "human_approval",
+    }
+
+
 @pytest.mark.parametrize("infos", [
     None, "info", [None], [True], [1], [""], ["x" * 513], ["info"] * 9,
 ])
