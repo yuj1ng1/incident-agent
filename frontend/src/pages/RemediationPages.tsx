@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { postJson } from '../api/client';
 import type { RemediationDetail, RemediationPage, RemediationSummary } from '../api/types';
@@ -41,52 +41,102 @@ function RemediationRecord({ proposalId }: { proposalId: string }) {
   const apiPath = `/api/remediations/${encodeURIComponent(proposalId)}`;
   const result = useApi<RemediationDetail>(apiPath);
   const [record, setRecord] = useState<RemediationDetail | null>(null);
+  const [syncedData, setSyncedData] = useState<RemediationDetail | null>(null);
   const { token, operator } = useOperator();
+  const [syncedToken, setSyncedToken] = useState(token);
+  const [identityVersion, setIdentityVersion] = useState(0);
   const [reason, setReason] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const inFlight = useRef(false);
-  const controller = useRef<AbortController | null>(null);
-  const commands = useRef<Record<string, { payload: string; id: string }>>({});
-  const identityGeneration = useRef(0);
+  const activeRequest = useRef<{ version: number; controller: AbortController } | null>(null);
+  const commands = useRef<{ version: number; entries: Record<string, { payload: string; id: string }> }>({
+    version: 0,
+    entries: {},
+  });
+  const latestVersion = useRef(0);
+  const mounted = useRef(true);
   const [now, setNow] = useState(Date.now());
-  useEffect(() => { if (result.data) { setRecord(result.data); setConfirm(false); setError(''); setNotice(''); } }, [result.data]);
-  useEffect(() => {
-    identityGeneration.current++;
-    controller.current?.abort();
-    commands.current = {};
-    setConfirm(false); setReason(''); setNotice('');
-    if (inFlight.current) setError('身份已更换，前一操作结果尚未确认。请刷新核查。');
-    inFlight.current = false; setBusy('');
-  }, [token]);
+
+  if (result.data && result.data !== syncedData) {
+    setSyncedData(result.data);
+    setRecord(result.data);
+    setConfirm(false);
+    setError('');
+    setNotice('');
+  }
+
+  if (token !== syncedToken) {
+    setSyncedToken(token);
+    setIdentityVersion(identityVersion + 1);
+    setConfirm(false);
+    setReason('');
+    setNotice('');
+    if (busy) setError('身份已更换，前一操作结果尚未确认。请刷新核查。');
+    setBusy('');
+  }
+
+  useLayoutEffect(() => {
+    latestVersion.current = identityVersion;
+    if (activeRequest.current && activeRequest.current.version !== identityVersion) {
+      activeRequest.current.controller.abort();
+      activeRequest.current = null;
+    }
+    if (commands.current.version !== identityVersion) {
+      commands.current = { version: identityVersion, entries: {} };
+    }
+  }, [identityVersion]);
+
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
-  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      activeRequest.current?.controller.abort();
+      activeRequest.current = null;
+    };
+  }, []);
 
   async function submit(operation: string) {
-    if (!record || !operator || inFlight.current) return;
+    if (!record || !operator || activeRequest.current?.version === identityVersion) return;
     if (['approve', 'reject', 'execute', 'close-execution'].includes(operation) && !confirm) return;
-    inFlight.current = true; setBusy(operation); setError(''); setNotice('');
-    const generation = identityGeneration.current;
+    const requestVersion = identityVersion;
+    if (activeRequest.current && activeRequest.current.version !== requestVersion) {
+      activeRequest.current.controller.abort();
+      activeRequest.current = null;
+    }
+    if (commands.current.version !== requestVersion) {
+      commands.current = { version: requestVersion, entries: {} };
+    }
+    latestVersion.current = requestVersion;
+    const requestController = new AbortController();
+    activeRequest.current = { version: requestVersion, controller: requestController };
+    setBusy(operation); setError(''); setNotice('');
     const needsReason = ['compensation-requests', 'reject', 'close-execution'].includes(operation);
     const body = { proposal_digest: record.proposal_digest, ...(needsReason ? { reason: reason.trim() } : {}),
       ...(operation === 'compensation-requests' ? { target_id: record.compensation.target?.target_id || null } : {}) };
     const payload = JSON.stringify(body);
-    const old = commands.current[operation];
+    const old = commands.current.entries[operation];
     const commandId = old?.payload === payload ? old.id : crypto.randomUUID();
-    commands.current[operation] = { payload, id: commandId };
-    controller.current = new AbortController();
+    commands.current.entries[operation] = { payload, id: commandId };
     try {
-      const current = await postJson<RemediationDetail>(`${apiPath}/${operation}`, token, { ...body, command_id: commandId }, controller.current.signal);
-      if (generation !== identityGeneration.current) return;
+      const current = await postJson<RemediationDetail>(
+        `${apiPath}/${operation}`, token, { ...body, command_id: commandId }, requestController.signal,
+      );
+      if (!mounted.current || requestVersion !== latestVersion.current || requestController.signal.aborted) return;
       if (current.proposal_id !== proposalId) throw new Error('返回记录身份不匹配，请刷新核查。');
       setRecord(current); setConfirm(false);
       setNotice(operation === 'compensation-requests' ? '申请已记录，请查看下方资格评估与关联提案。' : '操作响应已收到，请核对当前状态和独立验证结果。');
     } catch (failure) {
-      if (generation !== identityGeneration.current) return;
+      if (!mounted.current || requestVersion !== latestVersion.current || requestController.signal.aborted) return;
       setError(`${(failure as Error).message} 当前页面保留操作前的记录，请刷新核查结果。`);
-    } finally { if (generation === identityGeneration.current) { inFlight.current = false; setBusy(''); } }
+    } finally {
+      if (activeRequest.current?.controller === requestController) {
+        activeRequest.current = null;
+        if (mounted.current && requestVersion === latestVersion.current) setBusy('');
+      }
+    }
   }
   const can = (permission: 'request' | 'approve' | 'execute') => Boolean(operator?.permissions.includes(permission));
   const disabled = Boolean(busy || result.loading || result.error || error);

@@ -393,3 +393,44 @@ it('validates knowledge pagination responses and maps knowledge error codes safe
     ).rejects.toThrow(expectedMessage);
   }
 });
+
+it('does not abort a knowledge write submitted immediately after operator connect commits', async () => {
+  const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
+    if (url.endsWith('/api/operator')) {
+      return json({ actor: 'kb-editor', permissions: ['knowledge_write'] });
+    }
+    if (url.includes('/api/knowledge/documents') && options?.method === 'POST') {
+      return json(knowledgeImportResponse);
+    }
+    if (url.includes('/api/knowledge/documents')) return json(knowledgeDocumentPage);
+    return json({ detail: 'not_found' }, 404);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+
+  open('/knowledge');
+  await screen.findByText('订单服务 HTTP 5xx 排障手册');
+
+  const mdText = '# 立即提交测试\n\n排查数据库连接池。';
+  const file = new File([mdText], 'immediate.md', { type: 'text/markdown' });
+  fireEvent.change(screen.getByLabelText('选择 Markdown 文件'), { target: { files: [file] } });
+  await screen.findByLabelText('Markdown 预览');
+
+  fireEvent.change(await screen.findByLabelText('本地操作凭据'), {
+    target: { value: 'knowledge-writer-token-0123456789abcdef01' },
+  });
+  const committed = new Promise<void>(resolve => {
+    const observer = new MutationObserver(() => {
+      if (screen.queryByRole('button', { name: '断开操作身份' })) {
+        observer.disconnect();
+        resolve();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  fireEvent.click(screen.getByRole('button', { name: '连接操作身份' }));
+  await committed;
+
+  fireEvent.click(screen.getByRole('button', { name: '导入并发布文档' }));
+  expect(await screen.findByText('知识库版本写入成功')).toBeVisible();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});

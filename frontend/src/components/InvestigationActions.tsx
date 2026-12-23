@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ApiError, operationErrorMessage, postJson } from '../api/client';
@@ -15,36 +15,63 @@ const ANSWER_LIMIT = 4000;
 function useInvestigationCommand<Body extends StartInvestigationRequest, Receipt>(
   path: string, token: string, actor?: string,
 ) {
-  const controller = useRef<AbortController | null>(null);
+  const [syncedScope, setSyncedScope] = useState({ path, token });
+  const [scopeVersion, setScopeVersion] = useState(0);
+  const activeRequest = useRef<{ version: number; controller: AbortController } | null>(null);
+  const latestScopeVersion = useRef(0);
+  const mounted = useRef(true);
   const attempt = useRef<{ actor: string; key: string; body: Body } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<ApiError | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
 
-  useEffect(() => {
+  if (syncedScope.path !== path || syncedScope.token !== token) {
+    setSyncedScope({ path, token });
+    setScopeVersion(scopeVersion + 1);
     setBusy(false);
     setFailure(null);
+  }
+
+  useLayoutEffect(() => {
+    latestScopeVersion.current = scopeVersion;
+    if (activeRequest.current && activeRequest.current.version !== scopeVersion) {
+      activeRequest.current.controller.abort();
+      activeRequest.current = null;
+    }
+  }, [scopeVersion]);
+
+  useEffect(() => {
+    mounted.current = true;
     return () => {
-      controller.current?.abort();
-      controller.current = null;
+      mounted.current = false;
+      activeRequest.current?.controller.abort();
+      activeRequest.current = null;
     };
-  }, [path, token]);
+  }, []);
 
   const submit = async (key: string, fields: Omit<Body, 'command_id'>, newAttempt = false) => {
-    if (!token || !actor || controller.current) return;
+    if (!token || !actor || activeRequest.current?.version === scopeVersion) return;
     if (newAttempt || attempt.current?.key !== key || attempt.current.actor !== actor) {
       attempt.current = { key, actor, body: { ...fields, command_id: crypto.randomUUID() } as Body };
     }
+    const requestVersion = scopeVersion;
+    if (activeRequest.current && activeRequest.current.version !== requestVersion) {
+      activeRequest.current.controller.abort();
+      activeRequest.current = null;
+    }
+    latestScopeVersion.current = requestVersion;
     const request = new AbortController();
-    controller.current = request;
+    activeRequest.current = { version: requestVersion, controller: request };
     setBusy(true);
     setFailure(null);
     setReceipt(null);
     try {
       const result = await postJson<Receipt>(path, token, attempt.current.body, request.signal);
-      if (!request.signal.aborted) setReceipt(result);
+      if (mounted.current && requestVersion === latestScopeVersion.current && !request.signal.aborted) {
+        setReceipt(result);
+      }
     } catch (error) {
-      if (!request.signal.aborted) {
+      if (mounted.current && requestVersion === latestScopeVersion.current && !request.signal.aborted) {
         const confirmed = error instanceof ApiError;
         if (confirmed && error.status && [401, 403, 404, 409, 422].includes(error.status)) {
           attempt.current = null;
@@ -52,9 +79,11 @@ function useInvestigationCommand<Body extends StartInvestigationRequest, Receipt
         setFailure(confirmed ? error : new ApiError('调查操作暂未确认，可重试同一操作。'));
       }
     } finally {
-      if (controller.current === request) {
-        controller.current = null;
-        setBusy(false);
+      if (activeRequest.current?.controller === request) {
+        activeRequest.current = null;
+        if (mounted.current && requestVersion === latestScopeVersion.current) {
+          setBusy(false);
+        }
       }
     }
   };

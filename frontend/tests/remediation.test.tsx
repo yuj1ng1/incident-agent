@@ -270,3 +270,43 @@ it('handles remediation list empty, loading, error and pagination via the real A
   expect(await screen.findByRole('alert')).toHaveTextContent('存储暂不可用');
   expect(screen.queryByText('暂无 Remediation')).not.toBeInTheDocument();
 });
+
+async function connectUntilCommit() {
+  fireEvent.change(await screen.findByLabelText('本地操作凭据'), { target: { value: 'fixture-token'.repeat(4) } });
+  const committed = new Promise<void>(resolve => {
+    const observer = new MutationObserver(() => {
+      if (screen.queryByRole('button', { name: '断开操作身份' })) {
+        observer.disconnect();
+        resolve();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  fireEvent.click(screen.getByRole('button', { name: '连接操作身份' }));
+  await committed;
+}
+
+it('preserves user reason entered immediately after operator connect commits', async () => {
+  const fetch = open();
+  await connectUntilCommit();
+  fireEvent.change(screen.getByLabelText('申请 / 拒绝 / 收口理由'), { target: { value: 'immediate reason' } });
+  fetch.mockImplementation(async (_url, options) => options?.method === 'POST' ? json(fixture) : json(fixture));
+  fireEvent.click(screen.getByRole('button', { name: '记录被阻断的回滚申请' }));
+  expect(screen.getByLabelText('申请 / 拒绝 / 收口理由')).toHaveValue('immediate reason');
+  expect(fetch.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(1);
+  expect(await screen.findByText('申请已记录，请查看下方资格评估与关联提案。')).toBeVisible();
+});
+
+it('preserves execution confirmation checked immediately after operator connect commits', async () => {
+  const record = { ...fixture, status: 'approved' as const, original_proposal_id: 'rem-original' };
+  const fetch = open(record);
+  await connectUntilCommit();
+  fireEvent.click(screen.getByRole('checkbox', { name: '确认执行已批准的精确目标和参数' }));
+  fetch.mockImplementation(async () => json({ ...record, status: 'verification_failed', verifications: [{
+    verification_id: 'verify-comp', verified_at: fixture.created_at, purpose: 'post_action', outcome: 'failed',
+    evidence_status: 'bound', historical_success: false, action_id: 'act-comp', checks: [],
+  }] }));
+  fireEvent.click(screen.getByRole('button', { name: '执行已批准动作' }));
+  expect(fetch.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(1);
+  expect(await screen.findByText('补偿后独立验证未通过')).toBeVisible();
+});

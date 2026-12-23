@@ -212,3 +212,35 @@ it('opens SSE after the snapshot, refreshes detail without unmounting it, and ab
   expect(streams[1].signal.aborted).toBe(true);
   expect(streams[1].cancel).toHaveBeenCalledTimes(1);
 });
+
+it('does not abort an investigation start submitted immediately after operator connect commits', async () => {
+  const signals: AbortSignal[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/operator')) return operator();
+    if (url.endsWith('/investigations')) {
+      signals.push(init!.signal!);
+      const body = overrideBody(init);
+      return json({ ...body, incident_id: incident.incident_id, session_id: session.session_id }, 201);
+    }
+    if (url.endsWith('/signals')) return json({ window: null, metrics: [], logs: { entries: [] } });
+    return json(incident);
+  }));
+  workbench('/incidents/inc-fixture');
+  const button = await screen.findByRole('button', { name: '发起调查' });
+  fireEvent.change(await screen.findByLabelText('本地操作凭据'), { target: { value: credential } });
+  const committed = new Promise<void>(resolve => {
+    const observer = new MutationObserver(() => {
+      if (screen.queryByRole('button', { name: '断开操作身份' })) {
+        observer.disconnect();
+        resolve();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  fireEvent.click(screen.getByRole('button', { name: '连接操作身份' }));
+  await committed;
+  fireEvent.click(button);
+  expect(await screen.findByRole('link', { name: '进入 Session' })).toHaveAttribute('href', '/sessions/ses-fixture');
+  expect(signals).toHaveLength(1);
+  expect(signals[0].aborted).toBe(false);
+});

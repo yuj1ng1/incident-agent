@@ -1,5 +1,5 @@
 import { ArrowUpRight, FileText, Search, Upload } from 'lucide-react';
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getJson, postJson } from '../api/client';
 import type {
@@ -99,6 +99,8 @@ export function KnowledgePage() {
 
   // Import & version management state (gated by knowledge_write)
   const { token, operator } = useOperator();
+  const [syncedToken, setSyncedToken] = useState(token);
+  const [identityVersion, setIdentityVersion] = useState(0);
   const canWrite = Boolean(operator?.permissions.includes('knowledge_write'));
   const [mode, setMode] = useState<ImportMode>('new');
   const [importService, setImportService] = useState<string>(KNOWLEDGE_SERVICES[0]);
@@ -115,21 +117,35 @@ export function KnowledgePage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submitResult, setSubmitResult] = useState<KnowledgeImportResponse | null>(null);
-  const writeController = useRef<AbortController | null>(null);
-  const writeInFlight = useRef(false);
-  const identityGen = useRef(0);
+  const activeWrite = useRef<{ version: number; controller: AbortController } | null>(null);
+  const latestIdentityVersion = useRef(0);
+  const mounted = useRef(true);
 
-  useEffect(() => {
-    identityGen.current++;
-    writeController.current?.abort();
-    if (writeInFlight.current) {
+  if (token !== syncedToken) {
+    setSyncedToken(token);
+    setIdentityVersion(identityVersion + 1);
+    if (submitting) {
       setSubmitError('操作身份已变更，前一次提交结果尚未确认，请刷新文档列表核对。');
     }
-    writeInFlight.current = false;
     setSubmitting(false);
-  }, [token]);
+  }
 
-  useEffect(() => () => writeController.current?.abort(), []);
+  useLayoutEffect(() => {
+    latestIdentityVersion.current = identityVersion;
+    if (activeWrite.current && activeWrite.current.version !== identityVersion) {
+      activeWrite.current.controller.abort();
+      activeWrite.current = null;
+    }
+  }, [identityVersion]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      activeWrite.current?.controller.abort();
+      activeWrite.current = null;
+    };
+  }, []);
 
   const selectedDoc: KnowledgeDocumentSummary | undefined = documents.find(doc => doc.document_id === targetDocId);
 
@@ -204,7 +220,7 @@ export function KnowledgePage() {
 
   async function handleImportSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!canWrite || !token || writeInFlight.current) return;
+    if (!canWrite || !token || activeWrite.current?.version === identityVersion) return;
     setSubmitError('');
     setSubmitResult(null);
 
@@ -252,23 +268,29 @@ export function KnowledgePage() {
       };
     }
 
-    writeInFlight.current = true;
-    setSubmitting(true);
-    const generation = identityGen.current;
+    const requestVersion = identityVersion;
+    if (activeWrite.current && activeWrite.current.version !== requestVersion) {
+      activeWrite.current.controller.abort();
+      activeWrite.current = null;
+    }
+    latestIdentityVersion.current = requestVersion;
     const controller = new AbortController();
-    writeController.current = controller;
+    activeWrite.current = { version: requestVersion, controller };
+    setSubmitting(true);
     try {
       const response = await postJson<KnowledgeImportResponse>(endpoint, token, payload, controller.signal);
-      if (generation !== identityGen.current) return;
+      if (!mounted.current || requestVersion !== latestIdentityVersion.current || controller.signal.aborted) return;
       setSubmitResult(response);
       docsResult.reload();
     } catch (failure) {
-      if (generation !== identityGen.current) return;
+      if (!mounted.current || requestVersion !== latestIdentityVersion.current || controller.signal.aborted) return;
       setSubmitError((failure as Error).message);
     } finally {
-      if (generation === identityGen.current) {
-        writeInFlight.current = false;
-        setSubmitting(false);
+      if (activeWrite.current?.controller === controller) {
+        activeWrite.current = null;
+        if (mounted.current && requestVersion === latestIdentityVersion.current) {
+          setSubmitting(false);
+        }
       }
     }
   }
