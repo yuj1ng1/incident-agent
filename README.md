@@ -6,6 +6,14 @@
 
 从一条 Prometheus 告警出发，追踪调查证据、人工决策和业务恢复结果。
 
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-REST%20%2B%20SSE-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Durable Runtime](https://img.shields.io/badge/Durable%20Runtime-Checkpoint%20%2B%20HITL-1C3C3C)](#系统架构)
+[![MCP](https://img.shields.io/badge/MCP-stdio%20Read--Only-4B5563)](https://modelcontextprotocol.io/)
+[![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB?logo=react&logoColor=0B1220)](https://react.dev/)
+[![Docker Compose](https://img.shields.io/badge/Docker%20Compose-11%20Services-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
+[![Runtime regression](https://github.com/yuj1ng1/incident-agent/actions/workflows/runtime-tests.yml/badge.svg?branch=main)](https://github.com/yuj1ng1/incident-agent/actions/workflows/runtime-tests.yml)
+
 [调查流程](#调查流程) · [系统架构](#系统架构) · [设计取舍](#设计取舍) · [评测记录](#评测记录) · [本地体验](#本地体验)
 
 </div>
