@@ -12,7 +12,7 @@
 [![Docker Compose](https://img.shields.io/badge/Docker%20Compose-11%20Services-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
 [![Runtime regression](https://github.com/yuj1ng1/incident-agent/actions/workflows/runtime-tests.yml/badge.svg?branch=main)](https://github.com/yuj1ng1/incident-agent/actions/workflows/runtime-tests.yml)
 
-[核心特性](#核心特性) · [系统架构](#系统架构) · [评测与压测成果](#核心量化成果) · [快速启动](#快速启动) · [项目文档](#文档导航)
+[核心特性](#核心特性) · [系统架构](#系统架构) · [评测与压测成果](#核心量化成果) · [快速启动](#快速启动) · [工程验证与测试](#工程验证与测试)
 
 </div>
 
@@ -22,7 +22,7 @@
 
 Incident Agent 是一套**可私有化部署、可中断恢复、证据约束与审批隔离**的 SRE 故障调查与受控处置工作台，打通「**Prometheus 多信号告警感知 + Loki/指标/版本/源码受控取证 + MySQL 混合 Runbook RAG + 双向人工介入（HITL）+ 独立 Remediation 审批执行与业务恢复验证**」运维闭环。
 
-- **值班工程师（SRE）视角**：Prometheus `firing` 告警在确定性预算内自动触发持久化调查，可在 React 工作台通过 SSE 实时追踪取证时间线、补充人工线索或回复 Agent 待答请求，点击回答中的内联引用即可直达高亮的已发布 Runbook 原文行（如 [原文行高亮示例](docs/assets/stage2-tool-scope-20261122-r1/version-highlight.png)）。
+- **值班工程师（SRE）视角**：Prometheus `firing` 告警在确定性预算内自动触发持久化调查，可在 React 工作台通过 SSE 实时追踪取证时间线、补充人工线索或回复 Agent 待答请求，点击回答中的内联引用即可直达高亮的已发布 Runbook 原文行。
 - **平台运维与评审视角**：故障调查与正式处置严格分界，修复提案的申请、审批、受控执行、独立业务验证与补偿均受后端独立分权与状态机保护；支持无密钥一键 Compose 演练、只读 stdio MCP 接入，并在「评测摘要」页核验检索、诊断对照与共享 MySQL 并发压测三组版本化基线。
 
 ---
@@ -150,7 +150,7 @@ sequenceDiagram
 
 #### 2026-11-23 单次真实 DeepSeek RAG 联调（`deepseek-flash`）
 
-在隔离 Compose 环境中触发真实 `HighHttp5xxRate` 告警，经 `IncidentMonitor → Worker → Agent(LOCAL_READ_ONLY_TOOLS) → ModelClient → ToolManager` 完成唯一一次真实 Attempt（耗时 `71.993s`，详见 [单次真实模型验收报告](docs/STAGE2_REAL_MODEL_ACCEPTANCE_2026-11-23_14-33-46.md)）：
+在隔离 Compose 环境中触发真实 `HighHttp5xxRate` 告警，经 `IncidentMonitor → Worker → Agent(LOCAL_READ_ONLY_TOOLS) → ModelClient → ToolManager` 完成唯一一次真实 Attempt（耗时 `71.993s`）：
 
 | 核验维度 | 实测结果 |
 | :--- | :--- |
@@ -197,7 +197,7 @@ incident-agent/
 ├── db/ & migrations/             # MySQL 8.4 表元数据（16 张表）、Alembic 迁移链（0001–0006）与历史数据导入校验
 ├── evaluation/                   # M4.1 离线诊断对照、M4.2 共享库并发压测与 3 份只读历史基线快照
 ├── deploy/ & scripts/            # 多阶段 Dockerfile、Nginx/Prometheus/Loki/Alloy 配置与端到端演示验收脚本
-└── docs/ & tests/                # 99 个后端测试文件、前端测试与全阶段开发计划/架构指南/验收报告
+└── tests/                        # 后端测试与测试数据
 ```
 
 ---
@@ -303,8 +303,6 @@ docker run --rm --network "container:$db" -e INCIDENT_AGENT_DATABASE_URL `
 python -B -m evaluation.load_test --output "$out/m42.json" --observations "$out/m42.jsonl"
 ```
 
-隔离评测库建库、迁移、回查与彻底清理的完整 PowerShell 剧本见 [第三方复现指南](docs/STAGE4_DELIVERY_AND_REPRODUCIBILITY_2026-12-12_10-36-20.md)。
-
 ---
 
 ## 工程验证与测试
@@ -312,22 +310,3 @@ python -B -m evaluation.load_test --output "$out/m42.json" --observations "$out/
 - **CI 与后端隔离回归**：GitHub Actions（[`.github/workflows/runtime-tests.yml`](.github/workflows/runtime-tests.yml)）在 `main` 上执行三项自动化门禁（Linux MySQL 8.4 全量回归与 agent 镜像语料校验、Windows 独立 MySQL 8.4 修复边界专项、前端测试与构建）；本地运行隔离测试需配置专用 `INCIDENT_AGENT_TEST_DATABASE_URL` 后执行 `python -B -m pytest tests -q --disable-warnings`（自动创建并清理 `ia_test_*` schema；阶段 1 全量基线记录 2,818 passed、105 skipped、190 subtests，M4.3 交付组合回归 182/182 passed）。
 - **前端工程门禁与浏览器验收**：Node.js 24 下运行 `npm test`（M4.3 交付记录 10 个文件、**121/121 passed**）与 `npm run build`（`tsc --noEmit && vite build` 零报错），JSON / SSE 契约测试与后端严格同步；Playwright 驱动真实 Edge 实测 1440×900 与 390×844 布局零溢出、零控制台报错，覆盖 SSE 断线续传补齐、权限拦截与 Runbook 原文行高亮。
 - **已诚实记录的验证边界与已知限制**：三组工作台历史评测快照均为 `real_model_requests=0`，真实模型表现目前仅有 2026-11-23 单次 DeepSeek 联调样例、尚未开展大样本真实模型批量对照；真人签字审批、真实外部语义 Embedding API、生产多机长稳容量与真实可执行安全补偿动作尚未验证（当前缺少可信补偿目标时会持久化阻断申请）；Runtime、Incident 与 Remediation 共用 MySQL Schema 但各自使用独立事务，通过幂等投影对账。
-
----
-
-## 文档导航
-
-- **架构与总入口**：[四阶段开发路线图](docs/INCIDENT_AGENT_DEVELOPMENT_PLAN_2026-11-11_10-49-02.md) · [M4.3 总交付与第三方复现指南](docs/STAGE4_DELIVERY_AND_REPRODUCIBILITY_2026-12-12_10-36-20.md) · [完整项目说明](docs/PROJECT_GUIDE_2026-10-07_18-16-15.md) · [Web 工作台使用指南](docs/WEB_WORKBENCH_GUIDE_2026-10-11_12-17-36.md)
-- **核心专题指南**：[Durable Runtime 指南](docs/DURABLE_AGENT_RUNTIME_GUIDE.md) · [服务注册指南](docs/SERVICE_REGISTRY_GUIDE_2026-10-08_10-41-45.md) · [多信号告警指南](docs/MULTI_SIGNAL_ALERTS_GUIDE_2026-10-08_18-17-52.md) · [修复与审批流程指南](docs/REMEDIATION_GUIDE_2026-10-07_19-04-33.md) · [开发协作约定（AGENTS）](AGENTS.md)
-
-<details>
-<summary>展开查看完整分阶段开发与验收归档（按演进阶段正序）</summary>
-
-1. **基座、Runtime 与安全边界**：[回归测试报告](docs/REGRESSION_REPORT_2026-10-06_14-32-43.md) · [代码证据报告](docs/CODE_EVIDENCE_REPORT_2026-10-07_17-04-57.md) · [修复验证报告](docs/REMEDIATION_VALIDATION_2026-10-07_19-07-56.md) · [服务注册验证](docs/SERVICE_REGISTRY_VALIDATION_2026-10-08_10-43-29.md) · [多信号告警验证](docs/MULTI_SIGNAL_ALERTS_VALIDATION_2026-10-08_18-24-41.md) · [Runtime 质量修复验证](docs/RUNTIME_QUALITY_FIX_VALIDATION_2026-10-09_19-01-18.md) · [CI 与 Remediation 安全恢复验证](docs/CI_REMEDIATION_SAFETY_VALIDATION_2026-10-10_14-14-13.md) · [Runtime 稳定性验收](docs/RUNTIME_STABILITY_VALIDATION_2026-10-10_17-40-32.md) · [Durable Runtime 验收](docs/DURABLE_AGENT_RUNTIME_VALIDATION.md) · [FastAPI 说明](docs/FASTAPI_LEARNING_2026-10-11_11-58-48.md) · [安全补偿闭环与工作台交付](docs/COMPENSATION_WORKBENCH_2026-10-22_19-02-52.md)
-2. **MySQL 8.4 迁移与历史导入**：[Remediation MySQL 迁移](docs/REMEDIATION_MYSQL_MIGRATION_2026-11-14_10-43-33.md) · [历史数据导入与一致性校验](docs/LEGACY_DATA_IMPORT_2026-11-14_10-42-54.md) · [双版本 MySQL 真实验收](docs/MYSQL_DUAL_VERSION_ACCEPTANCE_2026-11-15_12-20-55.md)
-3. **阶段 1｜部署与迁移闭环**：[部署与迁移验收](docs/STAGE1_ACCEPTANCE_2026-11-15_14-50-13.md) · [部署手册](docs/STAGE1_DEPLOYMENT_GUIDE_2026-11-21_10-31-39.md) · [P95 补测与演示复验](docs/STAGE1_REPAIR_AND_DEMO_ACCEPTANCE_2026-11-21_11-29-58.md)
-4. **阶段 2｜运维知识库与 RAG**：[知识库与混合检索验收](docs/STAGE2_KNOWLEDGE_ACCEPTANCE_2026-11-21_14-38-26.md) · [单次 DeepSeek 真实 RAG 联调验收](docs/STAGE2_REAL_MODEL_ACCEPTANCE_2026-11-23_14-33-46.md) · [检索基线 JSON](evaluation/baselines/stage2_retrieval_v1.json)
-5. **阶段 3｜实时工作台与只读 MCP**：[M3.2 SSE 与人工调查验收](docs/STAGE3_M3_2_WORKBENCH_ACCEPTANCE_2026-12-01_16-34-32.md) · [M3.3 stdio 只读 MCP 验收](docs/STAGE3_M3_3_MCP_ACCEPTANCE_2026-12-02_18-48-27.md)
-6. **阶段 4｜评测、负载与交付**：[M4.1 离线诊断对照基线](docs/STAGE4_M4_1_EVALUATION_BASELINE_2026-12-03_17-06-41.md) · [诊断基线 JSON](evaluation/baselines/m4_1_v1.json) · [M4.2 共享 MySQL 并发负载验收](docs/STAGE4_M4_2_SHARED_DB_LOAD_2026-12-04_15-57-47.md) · [负载快照 JSON](evaluation/baselines/m4_2_load_v1.json) · [M4.3 总交付与复现指南](docs/STAGE4_DELIVERY_AND_REPRODUCIBILITY_2026-12-12_10-36-20.md)
-
-</details>

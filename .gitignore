@@ -38,3 +38,10 @@ frontend/coverage/
 *.sqlite3-journal
 *.sqlite3-wal
 *.sqlite3-shm
+
+# Keep project documentation local. Runbooks are application data.
+/docs/
+*.[mM][dD]
+*.markdown
+!/README.md
+!/knowledge/corpus/*.md
